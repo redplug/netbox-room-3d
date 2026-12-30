@@ -46,7 +46,16 @@ test('cancelled rack drag restores coordinates; one completed drag produces one 
   const x = page.getByRole('spinbutton', { name: '좌측 X (mm)', exact: true });
   const start = await x.inputValue();
   const drag = async () => {
-    const r = await page.locator('.r3-label.active').boundingBox();
+    const label = page.locator('.r3-label.active');
+    await expect(label).toBeVisible();
+    let previous;
+    await expect.poll(async () => {
+      const current = await label.boundingBox();
+      const stable = current && previous && ['x','y','width','height'].every(key => current[key] === previous[key]);
+      previous = current;
+      return stable;
+    }, { intervals: [100], timeout: 5000 }).toBe(true);
+    const r = await label.boundingBox();
     await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2 + 12); await page.mouse.down();
     await page.mouse.move(r.x + r.width / 2 - 40, r.y + r.height / 2 + 12, { steps: 15 });
   };

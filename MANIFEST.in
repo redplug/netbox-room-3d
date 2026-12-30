@@ -24,3 +24,4 @@ include FEATURE_PLAN-v0.3.3.md
 
 include FEATURE_PLAN-inventory-tools.md
 include VERIFICATION-inventory-tools.md
+include VERIFICATION-v0.5.0.md

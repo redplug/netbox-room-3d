@@ -170,6 +170,32 @@ class RoomAPITest(TestCase):
         self.assertEqual(self.rack.location_id, self.location.pk)
         self.assertEqual(self.device.position, 1)
 
+    def test_import_style_layout_round_trip_and_stale_revision(self):
+        payload = copy.deepcopy(self.payload)
+        payload['placements'][0].update({'x': 6000, 'z': 4000, 'rotation': 90})
+        payload['blocks'] = [{'id': 'imported-block', 'name': 'Imported desk', 'type': 'desk',
+                              'x': 9000, 'z': 6000, 'width': 1000, 'depth': 500,
+                              'height': 750, 'rotation': 0}]
+        response = self.save(payload)
+        self.assertEqual(response.status_code, 200, response.content)
+        reread = self.client.get(self.url).json()['layout']
+        self.assertEqual(reread['placements'], payload['placements'])
+        self.assertEqual(reread['blocks'], payload['blocks'])
+        stale = copy.deepcopy(payload)
+        stale['name'] = 'Stale import'
+        self.assertEqual(self.save(stale).status_code, 409)
+        self.assertEqual(self.client.get(self.url).json()['layout']['name'], payload['name'])
+
+    def test_import_style_layout_denied_for_read_only_user(self):
+        self.assertEqual(self.save().status_code, 200)
+        for model in (Location, Rack, Device, DeviceType, RoomLayout):
+            self.grant(model, ['view'])
+        self.client.force_login(self.reader)
+        imported = copy.deepcopy(self.payload)
+        imported['placements'][0]['x'] += 100
+        response = self.client.put(self.url, json.dumps(imported), content_type='application/json')
+        self.assertEqual(response.status_code, 403)
+
     def test_stale_revision_rejected_without_overwrite(self):
         self.assertEqual(self.save().status_code, 200)
         stale = copy.deepcopy(self.payload); stale['name'] = 'Overwrite'

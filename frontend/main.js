@@ -414,7 +414,7 @@ async function start() {
     }));
     operations = createOperations(root, () => ({
       layout, baseline, racks: data?.racks || [], locationId, selected, scene,
-      editable: canEdit(), busy, canCleanup: !!data?.can_cleanup, demo: api.demo,
+      editable: canEdit(), complete: data?.can_edit === true, busy, canCleanup: !!data?.can_cleanup, demo: api.demo,
       url: locations.find(l => l.id === locationId)?.url,
       setBusy, view: next => { mode = next; scene.view(mode, selected); render(); },
       highlight: id => { selected = {rackId:id}; mode = '3d'; render(); scene.view('front',selected); },

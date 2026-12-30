@@ -13,7 +13,7 @@ test('zones, comparison, row placement and camera favorites persist',async({page
 });
 test('all operational tabs fit mobile viewport',async({page})=>{
   await page.setViewportSize({width:390,height:844}); await page.goto('http://127.0.0.1:5173'); await page.locator('#r3-operations-open').click();
-  for(let i=0;i<8;i++){await tab(page,i); const b=await page.locator('#r3-operations').boundingBox(); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x+b.width).toBeLessThanOrEqual(391); expect(b.height).toBeLessThanOrEqual(844);}
+  for(let i=0;i<12;i++){await tab(page,i); const b=await page.locator('#r3-operations').boundingBox(); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x+b.width).toBeLessThanOrEqual(391); expect(b.height).toBeLessThanOrEqual(844);}
 });
 test('live NetBox plans use page CSRF token when cookie is HttpOnly',async({page})=>{
   await page.goto('http://127.0.0.1:18080/plugins/room-3d/'); await page.getByRole('textbox',{name:'Username',exact:true}).fill('room3d-demo'); await page.getByRole('textbox',{name:'Password',exact:true}).fill('room3d-local-demo'); await page.getByRole('button',{name:'Sign In',exact:true}).click();

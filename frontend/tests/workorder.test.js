@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildWorkOrder,toCSV,toHTML } from '../workorder.js';
+
+test('stable deterministic ordering and top-left coordinates',()=>{const diff=[{key:'block:2',type:'changed',name:'Object 10',old:{x:50,z:50,width:20,depth:20,rotation:0},current:{x:60,z:70,width:20,depth:20,rotation:90}},{key:'rack:1',type:'changed',name:'Rack 2',old:{x:500,z:400,width:100,depth:80,rotation:0},current:{x:500,z:400,width:100,depth:80,rotation:0}}];const a=buildWorkOrder(diff,{createdAt:'fixed'}),b=buildWorkOrder(diff,{createdAt:'fixed'});assert.deepEqual(a,b);assert.equal(a.items[0].kind,'rack');assert.deepEqual(a.items[0].old,{x:450,z:360,rotation:0});});
+test('CSV formulas and HTML escape checklist memo and preserve local check state',()=>{const report=buildWorkOrder([{key:'block:1',type:'added',name:'=bad<script>',current:{x:10,z:20,width:2,depth:2,rotation:0}}],{createdAt:'fixed'});assert.match(toCSV(report),/"'=bad<script>/);const html=toHTML(report,{0:{checked:true,text:'<memo>'}});assert.doesNotMatch(html,/<script>|<memo>/);assert.match(html,/확인용 메모/);assert.match(html,/type="checkbox" checked/);assert.match(html,/&lt;memo&gt;/);assert.match(html,/대상 범위: 조회 권한이 있는 항목만 포함/);assert.doesNotMatch(html,/일부 항목 제외/);assert.match(html,/계획\/예정 변경/);assert.doesNotMatch(html,/실행됨|완료했습니다/);});
