@@ -21787,7 +21787,7 @@ function Y_(i, e) {
   }
   return hd(t, e);
 }
-const j_ = "0.6.0", K_ = {
+const j_ = "0.6.1", K_ = {
   version: j_
 }, fc = { type: "change" }, No = { type: "start" }, pd = { type: "end" }, gs = new Us(), pc = new Xn(), Z_ = Math.cos(70 * fo.DEG2RAD), Rt = new U(), Jt = 2 * Math.PI, ct = {
   NONE: -1,

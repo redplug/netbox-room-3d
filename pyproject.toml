@@ -4,8 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "netbox-room-3d"
-version = "0.6.0"
+version = "0.6.1"
 description = "Location-based manual 3D rack layout viewer for NetBox"
+readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 

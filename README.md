@@ -8,6 +8,12 @@ NetBox Room 3D is a NetBox plugin that links server room dimensions to a Locatio
 
 **The plugin's screens are in Korean only.** This guide quotes on-screen text exactly as it appears, followed by its English meaning in parentheses, for example `배치 저장` (Save layout). Linked documents marked (Korean) are also written in Korean.
 
+## v0.6.1 English README
+
+- This README is now available in English as well as Korean. Both the wheel (as its package description) and the source package (`.tar.gz`) on GitHub Releases include both languages. No features have changed since v0.6.0.
+- There are no new DB migrations. If you are updating from v0.6.0, you do not need an extra `migrate` run, and your saved device label settings are kept.
+- If you are updating from v0.5.0 or earlier, you still need to run `migrate` and choose your label fields again. Read the [update guide](UPGRADE.md) (Korean) first.
+
 ## v0.6.0 device label settings
 
 - Choose one to four Device fields to show as device labels, directly on the Room 3D screen. A standard NetBox with no custom fields shows `asset_tag` and `serial` without any setup.
@@ -50,14 +56,14 @@ It shows rack exteriors, U positions, front/rear mounting, device images, and co
 
 - Repository: https://github.com/redplug/netbox-room-3d
 - Installation files: [GitHub Releases](https://github.com/redplug/netbox-room-3d/releases)
-- Source/package version: **v0.6.0** · [GitHub Releases](https://github.com/redplug/netbox-room-3d/releases)
+- Source/package version: **v0.6.1** · [GitHub Releases](https://github.com/redplug/netbox-room-3d/releases)
 - Versions allowed by the package: **NetBox 4.5.x / Python 3.12 or later**. The version actually used for integration testing is **NetBox 4.5.0**.
 
 If the plugin is already installed on your production server, follow the **[guide to updating while keeping existing data](UPGRADE.md)** (Korean).
 
 ## Before deploying to production
 
-v0.6.0 has not been published to GitHub Releases yet. The download commands below will work once it is published. Until then, follow [Installing directly from source](#installing-directly-from-source).
+The commands below download and install v0.6.1 from GitHub Releases. To install from source instead, follow [Installing directly from source](#installing-directly-from-source).
 
 The plugin is added to your existing NetBox. You do not need to create a separate NetBox server.
 The `compose.yaml` in this repository is for the sample environment, so do not run it as a replacement for your production NetBox.
@@ -65,30 +71,30 @@ The `compose.yaml` in this repository is for the sample environment, so do not r
 1. Check your production NetBox version and its virtual environment path or Docker image tag. Installation is currently blocked on versions other than 4.5.x.
 2. Install first in a test environment running the same version as production. Not every patch version other than 4.5.0 has been tested.
 3. Back up the existing DB, NetBox configuration, and media. Installation adds DB tables for the plugin.
-4. Download `netbox_room_3d-0.6.0-py3-none-any.whl` and `SHA256SUMS` from GitHub Releases.
+4. Download `netbox_room_3d-0.6.1-py3-none-any.whl` and `SHA256SUMS` from GitHub Releases.
    For a private repository, you must sign in with a GitHub account that has access.
 
 ```sh
 # Run on the production Linux host. You can also re-download the same version.
 (
   set -eu
-  mkdir -p ./room3d-downloads/v0.6.0
-  cd ./room3d-downloads/v0.6.0
-  gh release download v0.6.0 --repo redplug/netbox-room-3d \
-    --pattern 'netbox_room_3d-0.6.0-py3-none-any.whl' --pattern SHA256SUMS \
+  mkdir -p ./room3d-downloads/v0.6.1
+  cd ./room3d-downloads/v0.6.1
+  gh release download v0.6.1 --repo redplug/netbox-room-3d \
+    --pattern 'netbox_room_3d-0.6.1-py3-none-any.whl' --pattern SHA256SUMS \
     --clobber
 
   # Check that the wheel really exists, then verify it.
   # Checksums for source archives you did not download are skipped.
-  test -s netbox_room_3d-0.6.0-py3-none-any.whl
+  test -s netbox_room_3d-0.6.1-py3-none-any.whl
   sha256sum --ignore-missing -c SHA256SUMS
 
   # Copy to the production plugin package folder only if verification succeeds.
   sudo install -d -m 0755 /opt/netbox/plugin-wheels
-  sudo install -m 0644 netbox_room_3d-0.6.0-py3-none-any.whl \
-    /opt/netbox/plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl
-  cmp netbox_room_3d-0.6.0-py3-none-any.whl \
-    /opt/netbox/plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl
+  sudo install -m 0644 netbox_room_3d-0.6.1-py3-none-any.whl \
+    /opt/netbox/plugin-wheels/netbox_room_3d-0.6.1-py3-none-any.whl
+  cmp netbox_room_3d-0.6.1-py3-none-any.whl \
+    /opt/netbox/plugin-wheels/netbox_room_3d-0.6.1-py3-none-any.whl
 )
 ```
 
@@ -105,7 +111,7 @@ Copy the downloaded wheel to `/opt/netbox/plugin-wheels/`, then install it in th
 
 ```sh
 sudo /opt/netbox/venv/bin/pip install \
-  /opt/netbox/plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl
+  /opt/netbox/plugin-wheels/netbox_room_3d-0.6.1-py3-none-any.whl
 ```
 
 Add the plugin to the existing `PLUGINS` list in `/opt/netbox/netbox/netbox/configuration.py`.
@@ -146,16 +152,16 @@ Set `NETBOX_IMAGE` to an image with the same NetBox version you are running in p
 # Dockerfile.room3d
 ARG NETBOX_IMAGE
 FROM ${NETBOX_IMAGE}
-COPY plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl /tmp/
+COPY plugin-wheels/netbox_room_3d-0.6.1-py3-none-any.whl /tmp/
 RUN /usr/local/bin/uv pip install --python /opt/netbox/venv/bin/python \
-    /tmp/netbox_room_3d-0.6.0-py3-none-any.whl
+    /tmp/netbox_room_3d-0.6.1-py3-none-any.whl
 ```
 
 ```sh
 # Example for a v4.5.0 environment. Do not upgrade your production image by accident.
 docker build -f Dockerfile.room3d \
   --build-arg NETBOX_IMAGE=netboxcommunity/netbox:v4.5.0 \
-  -t netbox-with-room3d:0.6.0 .
+  -t netbox-with-room3d:0.6.1 .
 ```
 
 In your existing Compose configuration, change `image:` so that the web service (`netbox`) and the worker (`netbox-worker`, plus housekeeping if you use it)
@@ -200,7 +206,7 @@ Existing per-object permission constraints also apply, so the target Locations, 
 
 ## Updating / rolling back
 
-**[UPGRADE.md](UPGRADE.md)** (Korean) covers Linux/systemd and Docker updates for existing installations, backups, data comparison, and rollback. v0.6.0 includes the DB migration `0002_labelsettings`, so you must run `migrate`. It does not change existing layout data. If you save a grid start position and then save again with an older version, that setting can be lost, so check the rollback precautions.
+**[UPGRADE.md](UPGRADE.md)** (Korean) covers Linux/systemd and Docker updates for existing installations, backups, data comparison, and rollback. v0.6.0 includes the DB migration `0002_labelsettings`, so you must run `migrate` when updating from v0.5.0 or earlier. It does not change existing layout data. Updating from v0.6.0 to v0.6.1 does not need an extra `migrate` run. If you save a grid start position and then save again with an older version, that setting can be lost, so check the rollback precautions.
 
 ## Troubleshooting
 
@@ -480,6 +486,12 @@ In walking mode, `E` or `Page Up` moves up, and `Q` or `Page Down` moves down. H
 
 # 한국어
 
+## v0.6.1 영어 README
+
+- README를 한국어와 함께 영어로도 제공합니다. GitHub Releases의 wheel(패키지 설명)과 소스 패키지(`.tar.gz`) 모두에 두 언어가 들어 있습니다. v0.6.0에서 바뀐 기능은 없습니다.
+- 새 DB 마이그레이션은 없습니다. v0.6.0에서 업데이트할 때는 `migrate`를 추가로 실행할 필요가 없으며, 저장한 장비 라벨 설정도 그대로 유지됩니다.
+- v0.5.0 이하에서 업데이트할 때는 여전히 `migrate`를 실행하고 라벨 항목을 다시 골라야 합니다. [업데이트 안내](UPGRADE.md)를 먼저 확인하세요.
+
 ## v0.6.0 장비 라벨 설정
 
 - 장비 라벨로 표시할 Device 항목을 Room 3D 화면에서 1~4개 고릅니다. 커스텀 필드가 없는 기본 NetBox에서도 설정 없이 `asset_tag`와 `serial`을 표시합니다.
@@ -522,14 +534,14 @@ Location에 서버실 크기를 연결하고 기존 랙을 수동 배치하는 N
 
 - 저장소: https://github.com/redplug/netbox-room-3d
 - 설치 파일: [GitHub Releases](https://github.com/redplug/netbox-room-3d/releases)
-- 소스/패키지 버전: **v0.6.0** · [GitHub Releases](https://github.com/redplug/netbox-room-3d/releases)
+- 소스/패키지 버전: **v0.6.1** · [GitHub Releases](https://github.com/redplug/netbox-room-3d/releases)
 - 패키지 허용 범위: **NetBox 4.5.x / Python 3.12 이상**. 실제 통합 검증 버전은 **NetBox 4.5.0**입니다.
 
 이미 설치된 운영 서버는 **[기존 데이터 유지 업데이트 가이드](UPGRADE.md)**를 따르세요.
 
 ## 운영 서버 배포 전 확인
 
-v0.6.0은 아직 GitHub Releases에 게시하지 않았습니다. 아래 다운로드 명령은 게시된 뒤에 사용할 수 있습니다. 그 전에는 [소스에서 직접 설치](#소스에서-직접-설치)를 따르세요.
+아래 명령은 GitHub Releases에서 v0.6.1을 내려받아 설치합니다. 소스로 설치하려면 [소스에서 직접 설치](#소스에서-직접-설치)를 따르세요.
 
 기존 NetBox에 플러그인을 추가하는 방식입니다. 별도 NetBox 서버를 만들 필요가 없습니다.
 이 저장소의 `compose.yaml`은 샘플용이므로 운영 NetBox를 대체하는 용도로 실행하지 마세요.
@@ -537,30 +549,30 @@ v0.6.0은 아직 GitHub Releases에 게시하지 않았습니다. 아래 다운�
 1. 운영 NetBox 버전, 가상환경 경로 또는 Docker 이미지 태그를 확인합니다. 4.5.x 이외 버전은 현재 설치를 차단합니다.
 2. 운영과 동일한 버전의 검증 환경에서 먼저 설치합니다. 4.5.0 이외의 패치 버전까지 모두 테스트한 것은 아닙니다.
 3. 기존 DB, NetBox 설정 및 미디어를 백업합니다. 설치 시 플러그인용 DB 테이블이 추가됩니다.
-4. GitHub Releases에서 `netbox_room_3d-0.6.0-py3-none-any.whl`과 `SHA256SUMS`를 다운로드합니다.
+4. GitHub Releases에서 `netbox_room_3d-0.6.1-py3-none-any.whl`과 `SHA256SUMS`를 다운로드합니다.
    비공개 저장소는 권한이 있는 GitHub 계정으로 로그인해야 합니다.
 
 ```sh
 # 운영 Linux 호스트에서 실행합니다. 같은 버전의 재다운로드도 가능합니다.
 (
   set -eu
-  mkdir -p ./room3d-downloads/v0.6.0
-  cd ./room3d-downloads/v0.6.0
-  gh release download v0.6.0 --repo redplug/netbox-room-3d \
-    --pattern 'netbox_room_3d-0.6.0-py3-none-any.whl' --pattern SHA256SUMS \
+  mkdir -p ./room3d-downloads/v0.6.1
+  cd ./room3d-downloads/v0.6.1
+  gh release download v0.6.1 --repo redplug/netbox-room-3d \
+    --pattern 'netbox_room_3d-0.6.1-py3-none-any.whl' --pattern SHA256SUMS \
     --clobber
 
   # wheel이 실제로 있는지 확인하고 검증합니다.
   # 함께 받지 않은 소스 압축파일의 체크섬은 건너뜁니다.
-  test -s netbox_room_3d-0.6.0-py3-none-any.whl
+  test -s netbox_room_3d-0.6.1-py3-none-any.whl
   sha256sum --ignore-missing -c SHA256SUMS
 
   # 검증 성공 시에만 운영용 플러그인 패키지 보관 폴더로 복사합니다.
   sudo install -d -m 0755 /opt/netbox/plugin-wheels
-  sudo install -m 0644 netbox_room_3d-0.6.0-py3-none-any.whl \
-    /opt/netbox/plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl
-  cmp netbox_room_3d-0.6.0-py3-none-any.whl \
-    /opt/netbox/plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl
+  sudo install -m 0644 netbox_room_3d-0.6.1-py3-none-any.whl \
+    /opt/netbox/plugin-wheels/netbox_room_3d-0.6.1-py3-none-any.whl
+  cmp netbox_room_3d-0.6.1-py3-none-any.whl \
+    /opt/netbox/plugin-wheels/netbox_room_3d-0.6.1-py3-none-any.whl
 )
 ```
 
@@ -578,7 +590,7 @@ wheel에는 3D 화면의 JS/CSS가 포함되어 **운영 서버에 Node.js나 np
 
 ```sh
 sudo /opt/netbox/venv/bin/pip install \
-  /opt/netbox/plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl
+  /opt/netbox/plugin-wheels/netbox_room_3d-0.6.1-py3-none-any.whl
 ```
 
 `/opt/netbox/netbox/netbox/configuration.py`의 기존 `PLUGINS` 목록에 추가합니다.
@@ -619,16 +631,16 @@ netbox-room-3d
 # Dockerfile.room3d
 ARG NETBOX_IMAGE
 FROM ${NETBOX_IMAGE}
-COPY plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl /tmp/
+COPY plugin-wheels/netbox_room_3d-0.6.1-py3-none-any.whl /tmp/
 RUN /usr/local/bin/uv pip install --python /opt/netbox/venv/bin/python \
-    /tmp/netbox_room_3d-0.6.0-py3-none-any.whl
+    /tmp/netbox_room_3d-0.6.1-py3-none-any.whl
 ```
 
 ```sh
 # v4.5.0 환경 예시. 운영 이미지를 의도치 않게 업그레이드하지 마세요.
 docker build -f Dockerfile.room3d \
   --build-arg NETBOX_IMAGE=netboxcommunity/netbox:v4.5.0 \
-  -t netbox-with-room3d:0.6.0 .
+  -t netbox-with-room3d:0.6.1 .
 ```
 
 기존 Compose 설정에서 웹(`netbox`)과 작업자(`netbox-worker`, 사용 중이면 housekeeping 포함)가
@@ -673,7 +685,7 @@ docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage
 
 ## 업데이트 / 되돌리기
 
-**[UPGRADE.md](UPGRADE.md)**에 기존 설치의 Linux/systemd·Docker 업데이트, 백업, 데이터 비교 및 롤백 절차를 정리했습니다. v0.6.0에는 DB 마이그레이션 `0002_labelsettings`가 있어 `migrate` 실행이 필요합니다. 기존 레이아웃 데이터는 바꾸지 않습니다. 격자 시작 위치를 저장한 뒤 구버전에서 재저장하면 해당 설정이 사라질 수 있으므로 롤백 주의사항을 확인하세요.
+**[UPGRADE.md](UPGRADE.md)**에 기존 설치의 Linux/systemd·Docker 업데이트, 백업, 데이터 비교 및 롤백 절차를 정리했습니다. v0.6.0에는 DB 마이그레이션 `0002_labelsettings`가 있어 v0.5.0 이하에서 업데이트할 때 `migrate` 실행이 필요합니다. 기존 레이아웃 데이터는 바꾸지 않습니다. v0.6.0에서 v0.6.1로 업데이트할 때는 `migrate`를 추가로 실행할 필요가 없습니다. 격자 시작 위치를 저장한 뒤 구버전에서 재저장하면 해당 설정이 사라질 수 있으므로 롤백 주의사항을 확인하세요.
 
 ## 문제 해결
 
