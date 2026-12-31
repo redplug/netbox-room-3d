@@ -1,5 +1,485 @@
 # NetBox Room 3D
 
+[English](#english) | [한국어](#한국어)
+
+# English
+
+NetBox Room 3D is a NetBox plugin that links server room dimensions to a Location and shows its racks and devices in 3D.
+
+**The plugin's screens are in Korean only.** This guide quotes on-screen text exactly as it appears, followed by its English meaning in parentheses, for example `배치 저장` (Save layout). Linked documents marked (Korean) are also written in Korean.
+
+## v0.6.0 device label settings
+
+- Choose one to four Device fields to show as device labels, directly on the Room 3D screen. A standard NetBox with no custom fields shows `asset_tag` and `serial` without any setup.
+- Device custom fields that exist in your NetBox appear in the list automatically. There is one saved setting for the whole NetBox, and it applies to every user and every Location.
+- Identifier search, the quality report, CSV, and device details also follow the fields you choose. See [Device label settings](#device-label-settings) for details.
+- If you used the custom field `Asset_Number` in v0.5.0 or earlier, you must select it and save once after updating. A DB migration is also required. Read the [update guide](UPGRADE.md) (Korean) first.
+
+## v0.5.0 placement import and work orders (previous version)
+
+- Preview a CSV/JSON placement file and apply it in one step. Coordinates are top-left coordinates in mm, and the whole scene is validated before anything is applied. You cannot apply a file in read-only mode or when the data could not be read completely.
+- Create a work order for planned changes from `변경 비교` (Compare changes), edit its checkboxes and notes in the browser, and export it as CSV or printable HTML. Notes and checks are not saved on the server.
+- The existing inventory search, details, quality, contiguous U, and sharing features are kept.
+
+v0.5.0 is a local verification and packaging result. It was not published to GitHub or deployed to production. The local build output is in `dist/v0.5.0/`, and the results are in the [v0.5.0 verification record](VERIFICATION-v0.5.0.md) (Korean).
+
+## v0.4.0 inventory tools (previous release)
+
+- Search Device identifiers by partial match across every Location you can view, and jump to the device's position. The number 0 is supported and surrounding spaces are removed. Rack values are not used. Since v0.6.0, the fields searched follow [Device label settings](#device-label-settings).
+- View the selected device's identifiers, IP, model, status, rack, and U details, copy them manually if automatic copying fails, and open the original NetBox page.
+- Check for missing or duplicate identifiers and unassigned positions within what you have permission to view, and export a CSV that is protected against formula execution.
+- Contiguous free U candidates take into account actual devices, front/rear faces, full depth, 0.5U, reservations, and unsaved virtual plans. Racks that cannot be read completely are excluded.
+- Location, rack, and device links check the actual owning Location and your current permissions. A device in a child Location can be shared from the parent and reopened, and unsaved changes are protected.
+- Request cancellation and the lifecycle of candidate highlights have been verified. Moving a rack, rotating it, or undoing a change removes the previous candidate highlight.
+
+v0.4.0 record: the local build output is in `dist/v0.4.0/`, and the review evidence is in the [inventory tools review](VERIFICATION-inventory-tools.md).
+
+## Search, status, and U usage
+
+Partial IP search results show the matching IP separately, below the server name and rack name. Server name searches show the list of IPs you can view. When you select a search result that is placed in the room, a yellow highlight and position marker pulse for about 5 seconds and then stay fixed. They are cleared when you select something else, search again, or change the view. With reduced motion enabled, they appear without blinking. For devices that are not drawn in 3D, such as 0U devices, the rack that contains them is highlighted.
+
+- Search the current Location for racks, server names, Primary IPs, interface IPs, and identifiers. Identifiers are the asset tag, serial number, and text or integer custom fields among those chosen in [Device label settings](#device-label-settings). The search is a case-insensitive partial match and ignores spaces before and after the search term. Results show the identifiers that have a value and highlight the one that matched. You can search even when `장비 라벨 표시` (Show device labels) is off. Clicking a result moves to the front of the placed device and highlights it. For racks that are not placed, only the details are shown.
+- The device status filter applies to both the list and the 3D devices. Status badges use color and text, and images and original device colors are kept.
+- The `U 번호·빈 슬롯` (U numbers and empty slots) option shows front and rear U numbers and guide lines for free U. Reversed U numbering is also supported.
+- Used/total U, remaining U, device count, and usage rate are shown above each rack. Below 70% is teal, 70% or more is orange, and 90% or more is red.
+- The figures are **based on the devices you can view** and are totals that do not depend on filters. A U used on both front and rear is counted once, and 0U, unplaced, and out-of-range devices are excluded from the U count. Remaining U does not guarantee that a device can be installed. Check front/rear faces, reserved space, and depth separately.
+- None of the search and display options change the original NetBox data or the saved layout.
+
+This is a NetBox plugin that links server room dimensions to a Location and lets you place existing racks manually.
+It shows rack exteriors, U positions, front/rear mounting, device images, and colors in 3D.
+
+- Repository: https://github.com/redplug/netbox-room-3d
+- Installation files: [GitHub Releases](https://github.com/redplug/netbox-room-3d/releases)
+- Source/package version: **v0.6.0** · [GitHub Releases](https://github.com/redplug/netbox-room-3d/releases)
+- Versions allowed by the package: **NetBox 4.5.x / Python 3.12 or later**. The version actually used for integration testing is **NetBox 4.5.0**.
+
+If the plugin is already installed on your production server, follow the **[guide to updating while keeping existing data](UPGRADE.md)** (Korean).
+
+## Before deploying to production
+
+v0.6.0 has not been published to GitHub Releases yet. The download commands below will work once it is published. Until then, follow [Installing directly from source](#installing-directly-from-source).
+
+The plugin is added to your existing NetBox. You do not need to create a separate NetBox server.
+The `compose.yaml` in this repository is for the sample environment, so do not run it as a replacement for your production NetBox.
+
+1. Check your production NetBox version and its virtual environment path or Docker image tag. Installation is currently blocked on versions other than 4.5.x.
+2. Install first in a test environment running the same version as production. Not every patch version other than 4.5.0 has been tested.
+3. Back up the existing DB, NetBox configuration, and media. Installation adds DB tables for the plugin.
+4. Download `netbox_room_3d-0.6.0-py3-none-any.whl` and `SHA256SUMS` from GitHub Releases.
+   For a private repository, you must sign in with a GitHub account that has access.
+
+```sh
+# Run on the production Linux host. You can also re-download the same version.
+(
+  set -eu
+  mkdir -p ./room3d-downloads/v0.6.0
+  cd ./room3d-downloads/v0.6.0
+  gh release download v0.6.0 --repo redplug/netbox-room-3d \
+    --pattern 'netbox_room_3d-0.6.0-py3-none-any.whl' --pattern SHA256SUMS \
+    --clobber
+
+  # Check that the wheel really exists, then verify it.
+  # Checksums for source archives you did not download are skipped.
+  test -s netbox_room_3d-0.6.0-py3-none-any.whl
+  sha256sum --ignore-missing -c SHA256SUMS
+
+  # Copy to the production plugin package folder only if verification succeeds.
+  sudo install -d -m 0755 /opt/netbox/plugin-wheels
+  sudo install -m 0644 netbox_room_3d-0.6.0-py3-none-any.whl \
+    /opt/netbox/plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl
+  cmp netbox_room_3d-0.6.0-py3-none-any.whl \
+    /opt/netbox/plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl
+)
+```
+
+`SHA256SUMS already exists` means that a file with the same name is still there. `--clobber` overwrites only the wheel and checksum file requested this time. `--skip-existing` is not used because it could reuse an old checksum. If verification fails, do not continue with copying or installation.
+
+`/opt/netbox/plugin-wheels/` is a folder for storing wheels. Copying a wheel there does not install it. You must also complete the pip installation in the virtual environment and the static file collection described below. If your NetBox path is different, change the paths in the commands.
+
+The wheel includes the JS/CSS for the 3D screen, so **the production server does not need Node.js or npm**.
+
+## Production deployment A: Linux virtual environment / systemd
+
+The steps below assume that NetBox is installed in `/opt/netbox`. Adjust them to your actual paths and service names.
+Copy the downloaded wheel to `/opt/netbox/plugin-wheels/`, then install it in the NetBox virtual environment.
+
+```sh
+sudo /opt/netbox/venv/bin/pip install \
+  /opt/netbox/plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl
+```
+
+Add the plugin to the existing `PLUGINS` list in `/opt/netbox/netbox/netbox/configuration.py`.
+Define an empty list first only if there is no existing list. Keep your other plugins.
+
+```python
+# PLUGINS = []  # Add only if it is not already declared
+PLUGINS += ['netbox_room_3d']
+```
+
+```sh
+cd /opt/netbox/netbox
+sudo /opt/netbox/venv/bin/python manage.py migrate --no-input
+sudo /opt/netbox/venv/bin/python manage.py collectstatic --no-input
+sudo /opt/netbox/venv/bin/python manage.py check
+# Example using the default systemd service names. Use the actual service names in your environment.
+sudo systemctl restart netbox netbox-rq
+sudo systemctl status netbox netbox-rq --no-pager
+```
+
+To make sure the plugin is installed even when a NetBox upgrade recreates the virtual environment,
+add the two lines below to `/opt/netbox/local_requirements.txt`. Replace any existing Room 3D entry that points to a version-specific wheel path with these lines, and keep the entries for other plugins.
+
+```text
+--find-links /opt/netbox/plugin-wheels
+netbox-room-3d
+```
+
+After that, just store new wheels in `/opt/netbox/plugin-wheels/`. You do not need to edit `local_requirements.txt` for each version. When the virtual environment is recreated, the latest installable version is chosen from this folder and the configured package index. To update an existing virtual environment right away, follow the installation steps in the update guide below.
+
+## Production deployment B: existing netbox-docker
+
+Put the wheel in `plugin-wheels/` in your existing deployment directory and build a custom image.
+If you already have a custom Dockerfile, add the installation steps below to that file so that your other plugins are kept.
+Set `NETBOX_IMAGE` to an image with the same NetBox version you are running in production.
+
+```dockerfile
+# Dockerfile.room3d
+ARG NETBOX_IMAGE
+FROM ${NETBOX_IMAGE}
+COPY plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl /tmp/
+RUN /usr/local/bin/uv pip install --python /opt/netbox/venv/bin/python \
+    /tmp/netbox_room_3d-0.6.0-py3-none-any.whl
+```
+
+```sh
+# Example for a v4.5.0 environment. Do not upgrade your production image by accident.
+docker build -f Dockerfile.room3d \
+  --build-arg NETBOX_IMAGE=netboxcommunity/netbox:v4.5.0 \
+  -t netbox-with-room3d:0.6.0 .
+```
+
+In your existing Compose configuration, change `image:` so that the web service (`netbox`) and the worker (`netbox-worker`, plus housekeeping if you use it)
+use the same new image. Keep the existing environment variables, DB/Redis, networks,
+ports, and media/static file volumes. Also add `netbox_room_3d` to the `PLUGINS` list in your existing `configuration/plugins.py`,
+and check that the same configuration is mounted in all related services.
+
+Run the following commands in your existing **production netbox-docker directory**. Apply them during a maintenance window.
+
+```sh
+# Assumes a netbox-docker deployment whose entrypoint runs migrations at startup
+docker compose up -d
+docker compose logs --tail 100 netbox
+docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py migrate --no-input
+docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py collectstatic --no-input
+docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py check
+```
+
+If your Docker image uses an installer other than `uv`, follow that image's method for installing into the virtual environment.
+Do not add `DEBUG=True`, `DEVELOPER=True`, or `ROOM3D_DEMO=true` to the configuration.
+
+## Post-installation checks and permissions
+
+1. Sign in to NetBox and open `/plugins/room-3d/`. If `BASE_PATH` is set, append this path after it.
+2. Check for the Plugins/Room 3D menu or the Room 3D button on the Location detail page.
+3. Select a Location and check that the rack list matches the original NetBox data.
+4. Save a layout, reload the page, and check that the positions are kept.
+5. Check both a Device Type that has front and rear images and a device that has no images.
+
+Under Admin → Permissions (Object Permissions), grant the permissions below to users or groups.
+Existing per-object permission constraints also apply, so the target Locations, racks, and devices must be within the allowed scope.
+
+| Purpose | Permission |
+|---|---|
+| View inventory | `dcim.view_location`, `dcim.view_rack`, `dcim.view_device`, `dcim.view_devicetype` |
+| View saved layouts | `netbox_room_3d.view_roomlayout` |
+| Create the first layout | `netbox_room_3d.add_roomlayout` |
+| Edit existing layouts | `netbox_room_3d.change_roomlayout` |
+| Images attached to individual devices | `extras.view_imageattachment` |
+| Change device label settings | `netbox_room_3d.change_labelsettings` (`change` on `Room 3D > Device Label Settings` in the permission screen) |
+| View role, tenant, and primary IP label values | `dcim.view_devicerole`, `tenancy.view_tenant`, `ipam.view_ipaddress` |
+
+## Updating / rolling back
+
+**[UPGRADE.md](UPGRADE.md)** (Korean) covers Linux/systemd and Docker updates for existing installations, backups, data comparison, and rollback. v0.6.0 includes the DB migration `0002_labelsettings`, so you must run `migrate`. It does not change existing layout data. If you save a grid start position and then save again with an older version, that setting can be lost, so check the rollback precautions.
+
+## Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| The menu is missing | Whether the package is installed in the same virtual environment/image, the PLUGINS setting, a restart, and permission to view Locations |
+| JS/CSS 404 or a blank screen | collectstatic, static file volume and proxy settings, and browser WebGL support |
+| The old top title still appears | Install the new wheel, run collectstatic, then hard-refresh the browser |
+| Colors appear instead of images | Whether the Device Type has an image for that face, sign-in status, and the MEDIA_ROOT volume/media proxy |
+| The save button is disabled | Whether anything has changed, overlap/boundary errors, and permission to create or edit layouts |
+| After an update, labels change to the asset tag or are empty | Until label settings are saved, `asset_tag` and `serial` are shown. Choose the fields to use in [Device label settings](#device-label-settings) and save |
+| Save returns 409 | Another editor saved first. Note your changes, then reload |
+| Read-only warning | A referenced rack was moved/deleted, or object view permissions are restricted. Ask an administrator to clean up the references |
+
+Official deployment references: [NetBox plugin installation](https://netbox.readthedocs.io/en/stable/plugins/installation/),
+[netbox-docker plugin installation](https://github.com/netbox-community/netbox-docker/wiki/Using-Netbox-Plugins).
+
+## Quick preview
+
+```sh
+npm ci
+npm run dev
+```
+
+Open http://127.0.0.1:5173 to see it. This mode uses a **sample inventory** and
+saves layouts in the browser's localStorage. It does not connect to NetBox.
+
+## Local development environment with a real NetBox
+
+The Docker engine must be running. If you use Colima on macOS, start it with `colima start`.
+
+```sh
+npm ci
+npm run build
+docker compose up -d --build
+docker compose logs -f netbox
+# After the "Starting development server" message appears:
+docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py seed_room3d_demo
+```
+
+Open http://127.0.0.1:18080/plugins/room-3d/.
+The local sample account is `room3d-demo` / `room3d-local-demo`.
+Compose binds only to localhost, and you must not use this account, configuration, or development server in production.
+The sample data command runs only when `ROOM3D_DEMO=true` is set, and it keeps existing layouts.
+
+```sh
+# Stop the local services (data volumes are kept)
+docker compose stop
+```
+
+## Installing directly from source
+
+The current package supports **NetBox 4.5.x**, and the reference test version is **4.5.0**.
+To support another version, test migrations, fields, and permissions on that version before changing the supported range.
+
+```sh
+npm ci
+npm run build
+# Install this project in the NetBox virtual environment
+pip install /path/to/netbox-plugin
+```
+
+Register the plugin in NetBox's configuration.py.
+
+```python
+PLUGINS = ['netbox_room_3d']  # Add to your existing plugin list
+```
+
+```sh
+python manage.py migrate
+python manage.py collectstatic --no-input
+```
+
+Restart the NetBox processes in the way you normally do. Do not copy `dev/plugins.py` or the Compose configuration
+to a production installation. The frontend is bundled in the package, so no CDN access is needed.
+
+## How to use
+
+1. Open the Room 3D menu or the Room 3D button on the Location detail page.
+2. Select a Location and set the server room's width, length, height, and grid size.
+3. Drag a rack onto the screen or press `＋ 배치` (Place). In top view, drag it into position and fine-tune it with coordinates.
+4. Set rotation, locking, dimension corrections, and obstacle block positions. Collisions and out-of-bounds items must be resolved before saving.
+5. Select a rack and check the devices inside with the front or rear view.
+6. Select a device to set its individual color, its display depth, and the face (front or rear) its attached images are used for.
+7. Press `배치 저장` (Save layout) on the right of the Location settings row. `취소` (Cancel) restores the state before saving, and `배치 해제` (Remove from layout) does not delete the NetBox rack.
+
+Coordinates are entered and shown as floor X/Z with a corner of the server room as the origin, using the **top-left corner of the object**. The unit is mm. Internally, center coordinates are still stored for compatibility with existing layouts.
+Rotation is 0/90/180/270 degrees clockwise when seen from above. In the default orientation, the front faces +Z.
+
+## Data and permissions
+
+- One RoomLayout is linked to one Location. Room settings, placements, obstacles, and device appearance are saved together as a JSON scene.
+- In the MVP, the whole scene is saved in one transaction so that moves and color changes can be reverted together.
+  If DB normalization becomes necessary, the scene schema can be migrated to separate models.
+- The plugin reads NetBox Rack/Device/DeviceType information and does not modify original mounting positions or assignments.
+- View: `dcim.view_location`, `dcim.view_rack`, `dcim.view_device`, `dcim.view_devicetype`, `netbox_room_3d.view_roomlayout`.
+- View image attachments: `extras.view_imageattachment`. Edit: `netbox_room_3d.add_roomlayout` / `change_roomlayout`.
+- All reads are restricted by NetBox object permissions. If an existing placement is restricted, it is hidden and the whole layout is shown as read-only.
+- There is one device label setting for the whole NetBox, saved separately from layouts. Change: `netbox_room_3d.change_labelsettings`.
+- PUT validates the login session, CSRF, object edit permission, Location scope, dimensions, collisions, and revision.
+- URL: `plugins/room-3d/data/locations/` (list), `…/locations/<id>/` (GET/PUT), `plugins/room-3d/data/label-settings/` (GET/POST).
+  These are session-authenticated JSON endpoints for the viewer only, not NetBox's token REST API.
+- Images: individual device assignment → Device Type image for that face → individual color → Device Role color.
+- If dimensions are not registered, default display dimensions are used and the UI indicates that they are estimates.
+
+## Grid settings
+
+Turn on the floor lines with `격자 표시` (Show grid) at the bottom, and enter an integer from 100 to 5,000 in `한 칸 (mm)` (Cell size (mm)).
+In `격자 시작` (Grid start), you can choose the reference corner: `좌상` (top left), `좌하` (bottom left), `우상` (top right), or `우하` (bottom right). Coordinate entry and drag snapping use the top-left corner of the object.
+The same spacing applies horizontally and vertically, and existing rack coordinates do not change. Use `배치 저장` (Save layout) to keep the setting.
+`격자 맞춤` (Snap to grid) is a separate option that aligns drag coordinates to this spacing.
+
+## Performance improvements
+
+The plugin reuses objects per rack, updates only coordinates while dragging in top view, processes work per frame, and uses a shared texture cache.
+The screen height fits the space available below the NetBox menu, and top view shows the front and rear of each rack.
+[Improvement plan](PERFORMANCE_PLAN.md) (Korean) · [Measurements and how to reproduce them](PERFORMANCE.md) (Korean)
+
+## Verification
+
+```sh
+npm test
+npm run build
+docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py check
+docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py test netbox_room_3d --keepdb --noinput
+```
+
+The server tests use a separate test DB to check permissions, CSRF, range checks, save/restore, collisions, concurrent editing,
+image assignment validation, and dimension conversion.
+
+Run the browser integration tests while both the sample preview and the local NetBox are running.
+The NetBox tests use the local sample account above and change the placement and colors of sample racks.
+
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
+
+The browser tests check coordinate entry, collision blocking, locking, undo, mouse dragging, restoring after saving,
+NetBox's real save API, front and rear image loading, and saving colors.
+Screenshots are saved in `artifacts/`.
+
+If you only need the installation file, build a wheel with `uv build --out-dir dist`.
+Always run `npm run build` first so that the latest viewer is included.
+
+## Current scope and limitations
+
+- Rectangular server rooms and box-shaped obstacles. Automatic placement, cables, thermal/power analysis, and CAD drawings are excluded.
+- 0U devices, devices without a U position, and out-of-range devices appear only in the list. Detailed modeling inside blade chassis is excluded.
+- Device depth is estimated from whether the device is full-depth, unless you correct it explicitly.
+- Front and rear device images are shown on all racks in 3D/walking mode, and shared textures are cached. Large-scale performance targets must be verified separately with your actual number of racks/devices and browser.
+- If another user has made changes first, saving is blocked with HTTP 409 and you are asked to reload.
+- If a placed rack is deleted in NetBox or moved to another Location, the existing scene becomes read-only.
+  For now, an administrator must clean up the references in that RoomLayout.scene. Automatic cleanup is planned for a later scope.
+
+Official references: [Plugin development](https://netbox.readthedocs.io/en/stable/plugins/development/),
+[Racks](https://netbox.readthedocs.io/en/stable/models/dcim/rack/),
+[Devices](https://netbox.readthedocs.io/en/stable/models/dcim/device/),
+[Device Type images](https://netbox.readthedocs.io/en/stable/models/dcim/devicetype/).
+
+## Walking mode
+
+Select **`워킹 모드`** (Walking mode) at the top to look around the server room from an eye height of about 1.65m.
+
+- **WASD / arrow keys**: move forward, backward, left, and right. **Shift**: move faster
+- **Left mouse drag**: look around. **Click a rack or device**: view details
+- **`시작 위치`** (Start position): return to the starting point in an empty aisle. **Esc**: exit to the 3D view
+
+Movement stops when you collide with a rack, an obstacle, or the server room boundary. It also stops when focus moves to an input field or another window. Click the screen to take control again. The viewpoint you move to is not saved in the layout data.
+
+## Rack sides and device images
+
+In 3D/walking mode, all device images are shown without selecting a rack. The top view keeps its existing solid colors.
+Turn on **`랙 측면 덮개`** (Rack side covers) at the bottom to close the left and right sides of all racks with opaque panels, and turn it off to open them again.
+
+`FRONT · 전면` (Front) and `REAR · 후면` (Rear) are shown at the front and rear of the rack top. The server name is shown on the front of each device.
+The top and bottom of devices are gray by default. Turn on **`서버 상·하단 할당 색상`** (Assigned color on server top/bottom) at the bottom to apply each device's configured color (or the role color if none is set) to the top and bottom of all servers. Front and rear images are kept.
+The rear of each device shows interface names in a logical grid (not the actual port positions or shapes).
+Interfaces are drawn as small ports, up to 8 per row, and an interface to which the server's Primary IPv4/IPv6 is directly assigned is highlighted with a yellow border. It is not highlighted if you do not have permission to view the IP or if the IP is not directly assigned to that interface.
+Ports are square, with a maximum side of 0.5U (22.225mm). If there are too many ports for the space, they shrink while staying square.
+If there is one Primary IP you can view, it is shown when you hover over any side of the server. If there are two or more, nothing is shown on the server body, and hovering over an interface shows only the Primary IPs linked to that interface.
+Interfaces require the `dcim.view_interface` permission and IPs require `ipam.view_ipaddress`, and per-object constraints also apply. Nothing is shown if there is no data or no permission.
+Display options apply only to the current browser screen and do not change the layout data or the original NetBox data.
+Rack sides are open by default, and this works independently of the transparent frame option. Display options do not change the layout data in the DB.
+
+## Room objects
+
+Choose a type under ROOM OBJECTS on the left and press **`＋ 룸 오브젝트 추가`** (Add room object).
+The available types are `기둥` (pillar), `UPS`, `항온항습기` (precision air conditioner), `배터리 캐비닛` (battery cabinet), `책상` (desk), `문` (door), `유리벽` (glass wall), `벽` (wall), and `사용 불가 공간` (unusable space).
+The object is placed in an empty position where possible, and you can change its name, coordinates, width, depth, height, and direction on the right.
+In top view you can drag objects directly, and their type and direction are kept after you save the layout.
+With an object selected, `오브젝트 복사` (Copy object) in the inspector creates a copy in an empty space with the same type, size, and direction.
+The default dimensions are examples, so change them to match your actual equipment.
+
+Doors are closed doors and do not open or close. Place them in a separate section between walls.
+An unusable space is a box that is blocked throughout, and you cannot go inside it.
+Glass walls look transparent, but walking collisions apply to them. Desks also occupy their entire floor area.
+Existing pillar data is read as is, and no DB migration is needed.
+However, to keep the new types and rotation, you must update the frontend and server code together.
+A 0.1.2 server does not save the new types and rotation, so do not save again with the older version after saving new objects.
+
+## Location list filter
+
+Turn on **`랙이 배치된 Location만`** (Only Locations with racks) at the top left to list only Locations that directly contain racks you can view in NetBox.
+This does not depend on whether a 3D layout is saved, and a parent Location whose racks are only in child Locations is not included.
+Clear the checkbox to return to the full list. The current view does not switch automatically even if it does not match the filter, so unsaved changes are kept.
+
+## Version display
+
+The version is shown in the status bar at the bottom of the app together with the rack and device counts, not as a separate floating badge. The installed version is read from the plugin configuration on the server.
+
+## Layout tools
+
+Open these with the **`배치 도구`** (Layout tools) button to the right of the Location.
+
+- **`다중 선택` (Multi-select) / group move**: Select items in the checklist or with Shift+click in top view. Drag the selected racks/room objects together, or enter X/Z distances in mm. Relative spacing is kept, and the whole operation is rejected if a locked rack is included.
+- **`정렬 / 간격` (Align / spacing)**: Select two or more items and align them to the left, right, top, or bottom edge, or apply spacing in horizontal/vertical order. 0mm places them side by side with no gap. If there is a collision or boundary error, nothing is partially applied.
+- **`반복 복사` (Repeat copy)**: Select one room object and set the direction, number of copies to add, and edge-to-edge spacing. This does not duplicate NetBox racks/devices. The limit of 200 room objects still applies.
+- **`거리 측정` (Measure distance)**: Shows the clearance from the first selected item to the walls and the shortest edge-to-edge distance between two selected items. It is not the center-to-center distance.
+- **`저장 이력` (Save history) / restore**: Keeps up to 20 layouts from before each save to the server (about 8MB in total; the oldest entries are removed first when the limit is exceeded). Only entries valid for your current permissions and inventory are shown. Restoring loads the layout into the editor, and you must press **`배치 저장`** (Save layout) to confirm it. You can cancel it with undo. History from before the update is not created automatically.
+- **PNG/PDF**: Downloads a floor plan of the current layout with names, dimensions, and front directions. Unsaved changes are included. The PDF is a one-page raster image and does not support text search or vectors for CAD editing.
+
+Read-only users cannot change the layout, but they can measure distances for items they can view and export drawings. Save history does not replace DB backups. See the [v0.3.2 review record](VERIFICATION-v0.3.2.md) (Korean).
+
+## Automatic overlap fix and automatic push-back
+
+- **`겹침 자동 수정`** (Fix overlaps automatically) at the top: resolves all overlaps in the current Location at once. Locked racks stay fixed, and the other items are moved, in saved order, to nearby empty space along an axis. Check the result and press **`배치 저장`** (Save layout) to confirm it. You can cancel it in one step with **`되돌리기`** (Undo).
+- **`겹침 자동 밀림`** (Push back on overlap) is on by default. It applies to dragging racks/room objects, entering coordinates, floor dimensions, or rotation, placing new racks, and group moves in the layout tools. Only the item being moved backs away, opposite to the direction it came from. Existing items around it are not pushed.
+- If the opposite side is blocked by the room boundary or another obstacle, nearby empty space along another axis is used. Multi-selected items move together and keep their relative spacing. Resolving collisions takes priority over grid snapping, so the final coordinates can be off the grid.
+- Locked racks are not moved. If locked racks overlap each other or no valid space is found, the existing layout is kept with nothing partially applied, and you are notified. Room size, device height, and invalid dimensions are not changed automatically.
+- With automatic push-back off, you can edit coordinates and single drags manually, but you cannot save an overlapping state. Refreshing the page turns automatic push-back on again. Alignment, spacing, and repeat copy still use the existing collision check and are cancelled entirely if they fail.
+- The automatic fix is a limited search along the axes. It does not optimize the whole space or find paths around obstacles. If it fails, move some items manually and try again.
+
+There are no DB changes, and existing layouts are not saved again automatically. Read-only users cannot use these two editing features.
+
+## Reserved capacity and virtual expansion
+
+In `운영 도구` (Operations tools), use the `예약·용량` (Reservations and capacity), `설치 후보` (Installation candidates), and `가상 증설` (Virtual expansion) tabs in order.
+
+1. In `예약·용량` (Reservations and capacity), check each rack's actual used U, reserved U, available front and rear U, and largest contiguous free space. Reservations occupy both faces regardless of their status.
+2. In `설치 후보` (Installation candidates), choose a Device Type you can view and a mounting face. Select a candidate rack and an available starting U to highlight that rack. Racks that are not placed in 3D are also listed.
+3. In `가상 증설` (Virtual expansion), add devices, change their rack, starting U, and mounting face, or delete them. Virtual devices are shown in teal to distinguish them from actual devices. Conflicts are shown as errors.
+4. Save the layout or save a layout plan to keep the virtual devices with it. After you reconnect or load a layout plan, capacity before and after the expansion is recalculated. If actual devices or reservations change, plans are checked again on save, so you must fix any that conflict.
+
+- Candidates are recommended by U space only. They do not replace checks of power, weight, measured depth, or cable routes.
+- View permissions for `dcim.view_rack`, `dcim.view_device`, `dcim.view_devicetype`, and `dcim.view_rackreservation` and per-object constraints are applied. If you cannot view all of a rack's actual devices, types, and reservations, that rack is shown as not calculable and is excluded from recommendations.
+- Calculation requests do not modify actual NetBox devices or reservations. Saving a layout or layout plan requires the existing Room 3D edit permission.
+- Virtual devices are stored in the layout's `planned_devices`. 0.5U increments, front/rear faces, full-depth devices, reversed U numbering, and changes to the starting U are supported. If existing data does not have this field, it is treated as an empty list.
+- Check reservations through the link to the original reservation object. Demo mode uses sample reservations and sample Device Types, which are separate from the real NetBox inventory.
+
+## Device label settings
+
+In `장비 라벨 설정` (Device label settings) on the toolbar, choose the fields to show on the front and rear of devices. If no setting is saved, `asset_tag` (asset tag) and `serial` (serial number) are shown.
+
+1. Check one to four fields and set their order with `↑` and `↓`. The 3D screen shows a preview immediately, even before you save.
+2. Press `저장` (Save) to apply the setting to the whole NetBox. Other users see the new setting when they reload the screen.
+3. If you press `취소` (Cancel), close the panel without saving, or change the Location, the saved setting is restored.
+
+| Category | Fields you can choose |
+|---|---|
+| Built-in fields (always shown) | `자산 태그` (Asset tag), `시리얼 번호` (Serial number), `이름` (Name), `설명` (Description), `상태` (Status), `모델` (Model), `역할` (Role), `테넌트` (Tenant), `기본 IP` (Primary IP) |
+| Device custom fields (added automatically) | text, longtext, integer, decimal, boolean, date, datetime, url, select, multiselect types. object, multiobject, and json types are excluded |
+
+- Custom fields are shown with the Label set in NetBox, or with the field name if there is no Label.
+- Identifier search and the quality report's missing/duplicate checks apply only to the asset tag, serial number, and text or integer custom fields among the chosen fields. Other fields appear only in labels, device details, and CSV.
+- Empty values and values that contain only spaces do not create a label. The number `0` is shown.
+- Values for models, roles, tenants, and IPs that you do not have permission to view are left blank.
+- Changing the setting requires the `netbox_room_3d.change_labelsettings` permission. Without it, the panel is read-only.
+- If a chosen custom field is deleted in NetBox, that field is skipped. If no fields remain, the defaults are used again.
+- The `장비 라벨 표시` (Show device labels) checkbox at the bottom turns all labels on or off on your screen only. Label settings and turning labels on or off do not change the original devices or the saved layout data.
+
+Example: if you manage asset numbers in the custom field `Asset_Number`, choose that field and `시리얼 번호` (Serial number) in the list and save.
+
+## Walking mode viewpoint height
+
+In walking mode, `E` or `Page Up` moves up, and `Q` or `Page Down` moves down. Hold `Shift` as well to move faster. The `높이 +` (Height +) and `높이 -` (Height -) buttons at the bottom right of the screen adjust the height by 0.25m at a time and show the current height. The viewpoint height is limited to between 0.20m above the floor and 0.10m below the ceiling. The existing horizontal collision checks for walls and devices still apply. The height is kept when you change display options, and the original layout data is not modified. Restarting walking mode or pressing the `시작 위치` (Start position) button returns to the default viewpoint.
+
+# 한국어
+
 ## v0.6.0 장비 라벨 설정
 
 - 장비 라벨로 표시할 Device 항목을 Room 3D 화면에서 1~4개 고릅니다. 커스텀 필드가 없는 기본 NetBox에서도 설정 없이 `asset_tag`와 `serial`을 표시합니다.
