@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { dimensions, deviceBottom, U } from './geometry.js';
+import { labelValue } from './labels.js';
 import { rackUsage, statusColor, usageColor } from './inventory.js';
 const m = n => n / 1000;
 
@@ -75,20 +76,25 @@ export function buildRack(placement, rack, layout, opts) {
       }
       mesh.material.dispose(); mesh.material = mats;
       if (opts.statuses) for (const rearFace of [false, true]) this.textPanel(device.status_label || device.status, railW * .35, Math.min(dh * .3, .025), railW * .3, -dh * .3, (rearFace ? -1 : 1) * (dd / 2 + .004), deviceGroup, rearFace, { ...deviceMeta, statusColor: statusColor(device.status) });
-      const identifiers = [];
-      if (opts.assetTags && String(device.asset_number ?? '').trim()) identifiers.push(['asset_number', `자산: ${device.asset_number}`]);
-      if (opts.serialNumbers && String(device.serial ?? '').trim()) identifiers.push(['serial', `시리얼: ${device.serial}`]);
+      const identifiers = (opts.deviceLabels ? opts.labelFields : []).flatMap(({ key, label }) => {
+        const value = labelValue(device, key); return value ? [[key, `${label}: ${value}`]] : [];
+      });
+      // Three or four labels use two columns so a 1U face still has room for the device name.
+      const labelColumns = identifiers.length > 2 ? 2 : 1, labelRows = Math.ceil(identifiers.length / labelColumns);
+      const labelWidth = railW * (labelColumns === 2 ? .285 : .58);
       const identifierHeight = Math.min((dh - .002) * .22, .018);
       for (const rearFace of [false, true]) identifiers.forEach(([identifierKind, text], index) => {
-        this.textPanel(text, railW * .58, identifierHeight, -railW * .18,
-          -dh / 2 + .001 + (index + .5) * identifierHeight, (rearFace ? -1 : 1) * (dd / 2 + .006),
+        // The rear panel is turned around, so its columns run the other way.
+        const column = rearFace ? labelColumns - 1 - index % labelColumns : index % labelColumns;
+        this.textPanel(text, labelWidth, identifierHeight, -railW * .47 + labelWidth / 2 + column * railW * .295,
+          -dh / 2 + .001 + (labelRows - Math.floor(index / labelColumns) - .5) * identifierHeight, (rearFace ? -1 : 1) * (dd / 2 + .006),
           deviceGroup, rearFace, { ...deviceMeta, identifierKind });
       });
       const nameHeight = Math.min(dh * (identifiers.length ? .42 : .65), .04);
       this.textPanel(device.name, railW * .94, nameHeight, 0, (dh - nameHeight) / 2 - .001, dd / 2 + .001, deviceGroup, false, deviceMeta);
       const ports = device.interfaces || [];
       const columns = 8, rows = Math.ceil(ports.length / columns);
-      const size = Math.min(m(U) / 2, (dh * .85 - identifiers.length * identifierHeight) / Math.max(1, rows) * .8, railW * .94 / columns * .8);
+      const size = Math.min(m(U) / 2, (dh * .85 - labelRows * identifierHeight) / Math.max(1, rows) * .8, railW * .94 / columns * .8);
       const pitchX = size * 1.25, pitchY = size * 1.25;
       ports.forEach((port, i) => this.textPanel(port.name, size, size,
         railW * .47 - ((i % columns) + .5) * pitchX, dh * .425 - (Math.floor(i / columns) + .5) * pitchY,

@@ -9,12 +9,12 @@ async function fixture(page, readonly = false) {
       const template = structuredClone(placed.devices[0]);
       for (const rack of data.racks) rack.devices = [];
       placed.devices = [
-        {...template, id: 90001, name: 'Search target', asset_number: '  AsSeT-42  ', serial: 'Sn-AbC', asset_tag: 'NATIVE-ONLY', status: 'active', primary_ips: ['192.0.2.222/24'], ip_addresses: ['2001:db8::222/64']},
-        {...template, id: 90002, name: 'Zero U target', asset_number: 0, serial: null, position: null, u_height: 0, status: 'offline'},
-        {...template, id: 90003, name: 'Literal HTML', asset_number: '<img src=x onerror="window.__searchXSS=1">&', serial: '   ', status: 'active'},
-        {...template, id: 90004, name: 'No identifiers', asset_number: null, serial: '', asset_tag: 'NATIVE-ONLY', status: 'active'},
+        {...template, id: 90001, name: 'Search target', labels: {asset_tag: '  AsSeT-42  ', serial: 'Sn-AbC'}, description: 'NOT-SELECTED', status: 'active', primary_ips: ['192.0.2.222/24'], ip_addresses: ['2001:db8::222/64']},
+        {...template, id: 90002, name: 'Zero U target', labels: {asset_tag: '0', serial: ''}, position: null, u_height: 0, status: 'offline'},
+        {...template, id: 90003, name: 'Literal HTML', labels: {asset_tag: '<img src=x onerror="window.__searchXSS=1">&', serial: '   '}, status: 'active'},
+        {...template, id: 90004, name: 'No identifiers', labels: {asset_tag: '', serial: ''}, description: 'NOT-SELECTED', status: 'active'},
       ];
-      unplaced.devices = [{...template, id: 90005, name: 'Unplaced target', asset_number: 'UNPLACED-ASSET', serial: 'UNPLACED-SN', status: 'active'}];
+      unplaced.devices = [{...template, id: 90005, name: 'Unplaced target', labels: {asset_tag: 'UNPLACED-ASSET', serial: 'UNPLACED-SN'}, status: 'active'}];
       data.layout.placements = data.layout.placements.filter(p => p.rack_id !== unplaced.id);
       data.can_edit = ${!readonly};
       window.__searchFixture = structuredClone(data);`);
@@ -46,14 +46,13 @@ test('fixture identifier searches, match info, filtering and selection remain re
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await fixture(page);
   const search = page.getByRole('searchbox');
-  await expect(search).toHaveAttribute('placeholder', /자산번호 · 시리얼/);
-  await page.locator('#r3-assetTags').uncheck();
-  await page.locator('#r3-serialNumbers').uncheck();
+  await expect(search).toHaveAttribute('placeholder', /자산 태그 · 시리얼 번호/);
+  await page.locator('#r3-deviceLabels').uncheck();
   await search.fill('  aSSet-4  ');
   const result = page.locator('[data-action=find-device]');
   await expect(result).toHaveCount(1);
-  await expect(result.locator('[data-identifier=asset_number] mark')).toHaveText('AsSeT-42');
-  await expect(result.locator('[data-identifier=serial]')).toHaveText('시리얼: Sn-AbC');
+  await expect(result.locator('[data-identifier=asset_tag] mark')).toHaveText('AsSeT-42');
+  await expect(result.locator('[data-identifier=serial]')).toHaveText('시리얼 번호: Sn-AbC');
   await result.click();
   await expect(page.locator('.r3-focus-tag')).toContainText('Search target');
   await expect(page.locator('.r3-device.active')).toContainText('Search target');
@@ -66,7 +65,7 @@ test('fixture identifier searches, match info, filtering and selection remain re
   for (const query of ['192.0.2.222', '2001:db8::222', 'Search target']) {
     await search.fill(query); await expect(result).toHaveCount(1);
   }
-  await search.fill('NATIVE-ONLY'); await expect(result).toHaveCount(0);
+  await search.fill('NOT-SELECTED'); await expect(result).toHaveCount(0);
   await search.fill('0');
   await page.locator('#r3-status-filter').selectOption('offline');
   await expect(result).toHaveCount(1);
@@ -121,7 +120,7 @@ test('compiled local NetBox search uses intercepted identifier response without 
     expect(rack, 'local test inventory must supply a placed device template').toBeTruthy();
     const template = structuredClone(rack.devices[0]);
     for (const r of data.racks) r.devices = [];
-    rack.devices = [{...template, name: 'Compiled search fixture', asset_number: 'NB-ASSET-42', serial: 'NB-SERIAL-42', asset_tag: 'NB-NATIVE-ONLY'}];
+    rack.devices = [{...template, name: 'Compiled search fixture', labels: {asset_tag: 'NB-ASSET-42', serial: 'NB-SERIAL-42'}, description: 'NB-NOT-SELECTED'}];
     data.can_edit = false;
     await route.fulfill({ response, json: data });
   });
@@ -131,8 +130,8 @@ test('compiled local NetBox search uses intercepted identifier response without 
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
   await page.locator('#r3-location').selectOption({ label: 'Room3D Demo IDC / 서버실 A' });
   await expect(page.locator('#r3-save-state')).toHaveText('읽기 전용');
-  await expect(page.locator('.r3-version')).toHaveText('Room 3D v0.5.0');
-  await page.locator('#r3-assetTags').uncheck(); await page.locator('#r3-serialNumbers').uncheck();
+  await expect(page.locator('.r3-version')).toHaveText('Room 3D v0.6.0');
+  await page.locator('#r3-deviceLabels').uncheck();
   const result = page.locator('[data-action=find-device]');
   for (const query of ['  nb-asset-4 ', ' nb-serial-4 ']) {
     await page.getByRole('searchbox').fill(query);
@@ -142,6 +141,6 @@ test('compiled local NetBox search uses intercepted identifier response without 
     await expect(page.locator('.r3-focus-tag')).toContainText('Compiled search fixture');
     await expect(page.locator('[data-action=save]')).toBeDisabled();
   }
-  await page.getByRole('searchbox').fill('NB-NATIVE-ONLY'); await expect(result).toHaveCount(0);
+  await page.getByRole('searchbox').fill('NB-NOT-SELECTED'); await expect(result).toHaveCount(0);
   expect(writes).toEqual([]); expect(errors).toEqual([]);
 });

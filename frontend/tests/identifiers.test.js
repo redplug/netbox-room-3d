@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { buildRack } from '../scene-builders.js';
 
+const FIELDS = [{ key: 'asset_tag', label: '자산 태그', identifier: true }, { key: 'serial', label: '시리얼 번호', identifier: true }];
 function panels(device, options = {}) {
   const rows = [], content = new THREE.Group();
   const context = {
@@ -17,44 +18,59 @@ function panels(device, options = {}) {
   const rack = { id: 1, name: 'Rack', width: 600, depth: 1000, height: 2100, rail_width: 482.6, u_height: 42, starting_unit: 1, desc_units: false,
     devices: [{ id: 10, name: 'Device', u_height: 1, position: 1, face: 'front', full_depth: true, color: '#64748b', status: 'active', images: [], interfaces: [], ...device }] };
   buildRack.call(context, { rack_id: 1, x: 600, z: 600, rotation: 0 }, rack, { appearances: {} },
-    { assetTags: true, serialNumbers: true, ...options });
+    { deviceLabels: true, labelFields: FIELDS, ...options });
   content.traverse(object => { object.geometry?.dispose(); for (const material of Array.isArray(object.material) ? object.material : object.material ? [object.material] : []) material.dispose(); });
   return rows;
 }
 
-test('custom asset numbers and serials retain their full values on both device faces', () => {
+const labels = rows => rows.filter(row => row.identifierKind);
+
+test('selected labels retain their full values and order on both device faces', () => {
   const asset = 'ASSET-' + '0123456789'.repeat(8), serial = 'SN-' + 'ABCDEFGH'.repeat(8);
-  const rows = panels({ asset_number: asset, asset_tag: 'NATIVE-TAG-NOT-SHOWN', serial });
-  const identifiers = rows.filter(row => row.identifierKind);
-  assert.equal(identifiers.length, 4);
+  const rows = labels(panels({ labels: { asset_tag: asset, serial, name: 'NOT-SELECTED' }, asset_tag: 'OLD-CONTRACT' }));
   for (const rear of [false, true]) {
-    assert(identifiers.some(row => row.rear === rear && row.text === `자산: ${asset}`));
-    assert(identifiers.some(row => row.rear === rear && row.text === `시리얼: ${serial}`));
+    const face = rows.filter(row => row.rear === rear);
+    assert.deepEqual(face.map(row => row.text), [`자산 태그: ${asset}`, `시리얼 번호: ${serial}`]);
+    assert(face[0].y > face[1].y);
+  }
+  const reversed = labels(panels({ labels: { asset_tag: 'A', serial: 'S' } }, { labelFields: [...FIELDS].reverse() }));
+  assert.deepEqual(reversed.filter(row => !row.rear).map(row => row.identifierKind), ['serial', 'asset_tag']);
+});
+
+test('one toggle removes every label', () => {
+  assert.equal(labels(panels({ labels: { asset_tag: 'A-10', serial: 'SN-10' } }, { deviceLabels: false })).length, 0);
+});
+
+test('blank values create no label while zero is displayed', () => {
+  assert.equal(labels(panels({ labels: { asset_tag: '  ', serial: '' } })).length, 0);
+  assert.equal(labels(panels({})).length, 0);
+  assert.deepEqual(labels(panels({ labels: { asset_tag: '0', serial: '' } })).map(row => row.text), ['자산 태그: 0', '자산 태그: 0']);
+});
+
+test('one to four labels never overlap each other, the name or the status and stay on the device', () => {
+  const keys = ['asset_tag', 'serial', 'cf:a', 'cf:b'];
+  const box = row => [row.x - row.width / 2, row.x + row.width / 2, row.y - row.height / 2, row.y + row.height / 2];
+  const overlap = (a, b) => { const [p, q] = [box(a), box(b)]; return p[0] < q[1] - 1e-9 && q[0] < p[1] - 1e-9 && p[2] < q[3] - 1e-9 && q[2] < p[3] - 1e-9; };
+  for (const u_height of [.5, 1, 2]) for (let count = 1; count <= 4; count++) for (const interfaces of [[], [{ id: 1, name: 'eth0' }]]) {
+    const labelFields = keys.slice(0, count).map(key => ({ key, label: key }));
+    const rows = panels({ u_height, interfaces, labels: Object.fromEntries(keys.map(key => [key, 'VALUE'])) }, { labelFields, statuses: true }).filter(row => row.deviceId);
+    const half = (u_height * .04445 - .003) / 2;
+    assert.equal(labels(rows).length, count * 2);
+    for (const label of labels(rows)) {
+      const [left, right, bottom, top] = box(label);
+      assert(label.height > 0 && left >= -.4826 / 2 && right <= .4826 / 2 && bottom >= -half && top <= half);
+      for (const other of rows) if (other !== label && other.rear === label.rear) assert(!overlap(label, other), `${count} labels on ${u_height}U: ${label.text} / ${other.text}`);
+    }
   }
 });
 
-test('global asset and serial toggles independently remove their labels', () => {
-  const device = { asset_number: 'A-10', serial: 'SN-10' };
-  assert.deepEqual(panels(device, { assetTags: false }).filter(row => row.identifierKind).map(row => row.identifierKind), ['serial', 'serial']);
-  assert.deepEqual(panels(device, { serialNumbers: false }).filter(row => row.identifierKind).map(row => row.identifierKind), ['asset_number', 'asset_number']);
-  assert.equal(panels(device, { assetTags: false, serialNumbers: false }).filter(row => row.identifierKind).length, 0);
-});
-
-test('blank identifiers create no labels and half-U panels stay within their device', () => {
-  assert.equal(panels({ asset_number: '  ', serial: null }).filter(row => row.identifierKind).length, 0);
-  assert.equal(panels({}).filter(row => row.identifierKind).length, 0);
-  const height = .5 * .04445 - .003;
-  for (const row of panels({ u_height: .5, asset_number: 'A', serial: 'S' }).filter(row => row.identifierKind)) {
-    assert(row.height > 0);
-    assert(row.y - row.height / 2 >= -height / 2);
-    assert(row.y + row.height / 2 <= height / 2);
+test('labels read in the selected order on the front and on the rear', () => {
+  const keys = ['first', 'second', 'third', 'fourth'];
+  for (let count = 1; count <= 4; count++) for (const rear of [false, true]) {
+    const labelFields = keys.slice(0, count).map(key => ({ key, label: key }));
+    const face = labels(panels({ labels: Object.fromEntries(keys.map(key => [key, 'V'])) }, { labelFields })).filter(row => row.rear === rear);
+    // The rear panel is turned around, so its left edge for the viewer has the larger x.
+    const read = [...face].sort((a, b) => b.y - a.y || (rear ? b.x - a.x : a.x - b.x));
+    assert.deepEqual(read.map(row => row.identifierKind), keys.slice(0, count), `${count} labels, ${rear ? 'rear' : 'front'}`);
   }
-});
-
-test('native asset tags never substitute for a custom asset number and zero is displayed', () => {
-  assert.equal(panels({ asset_tag: 'NATIVE-TAG' }).filter(row => row.identifierKind).length, 0);
-  assert.equal(panels({ asset_number: null, asset_tag: 'NATIVE-TAG' }).filter(row => row.identifierKind).length, 0);
-  const identifiers = panels({ asset_number: 0 }).filter(row => row.identifierKind);
-  assert.equal(identifiers.length, 2);
-  assert(identifiers.every(row => row.text === '자산: 0'));
 });

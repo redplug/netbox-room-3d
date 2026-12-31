@@ -1,6 +1,13 @@
 # NetBox Room 3D
 
-## v0.5.0 배치 가져오기와 작업 지시서
+## v0.6.0 장비 라벨 설정
+
+- 장비 라벨로 표시할 Device 항목을 Room 3D 화면에서 1~4개 고릅니다. 커스텀 필드가 없는 기본 NetBox에서도 설정 없이 `asset_tag`와 `serial`을 표시합니다.
+- 그 NetBox에 있는 Device 커스텀 필드가 선택 목록에 자동으로 나옵니다. 저장한 설정은 NetBox 전체에 하나이며 모든 사용자와 Location에 적용됩니다.
+- 식별자 검색, 품질 리포트, CSV, 장비 상세도 고른 항목을 따라갑니다. 자세한 내용은 [장비 라벨 설정](#장비-라벨-설정)을 확인하세요.
+- v0.5.0 이하에서 커스텀 필드 `Asset_Number`를 사용했다면 업데이트 후 한 번 직접 골라 저장해야 합니다. DB 마이그레이션도 필요합니다. [업데이트 안내](UPGRADE.md)를 먼저 확인하세요.
+
+## v0.5.0 배치 가져오기와 작업 지시서 (이전 버전)
 
 - CSV/JSON 배치 파일을 미리보고 한 번에 적용합니다. mm 단위 좌상단 좌표를 사용하며 적용 전 전체 장면 검증을 수행합니다. 읽기 전용·불완전 조회에서는 적용할 수 없습니다.
 - 변경 비교에서 계획 변경 작업 지시서를 만들고 브라우저 안에서 확인 체크와 메모를 편집해 CSV/인쇄용 HTML로 내보냅니다. 메모와 체크는 서버에 저장되지 않습니다.
@@ -10,7 +17,7 @@ v0.5.0은 로컬 검증/패키징 결과입니다. GitHub 게시와 운영 배�
 
 ## v0.4.0 인벤토리 도구 (이전 릴리스)
 
-- 모든 조회 가능 Location에서 Device `Asset_Number`와 시리얼을 부분 검색하고 위치로 이동합니다. 숫자 0과 공백 제거를 지원하며 기본 `asset_tag`나 Rack 값은 사용하지 않습니다.
+- 모든 조회 가능 Location에서 Device 식별자를 부분 검색하고 위치로 이동합니다. 숫자 0과 공백 제거를 지원하며 Rack 값은 사용하지 않습니다. 검색 대상은 v0.6.0부터 [장비 라벨 설정](#장비-라벨-설정)을 따릅니다.
 - 선택 장비의 식별정보·IP·모델·상태·랙·U 상세, 복사 실패 시 수동 복사, NetBox 원본 링크를 제공합니다.
 - 조회 권한 범위의 누락·중복 식별정보와 미할당 위치를 점검하고 수식 실행을 방지한 CSV를 내보냅니다.
 - 연속 빈 U 후보는 실제 장비, 전후면·전체 깊이·0.5U, 예약 및 저장 전 가상 계획을 반영합니다. 조회가 불완전한 랙은 제외합니다.
@@ -23,7 +30,7 @@ v0.4.0 기록: 로컬 산출물은 `dist/v0.4.0/`, 검수 근거는 [인벤토�
 
 IP 부분 검색 결과에는 일치 IP를 서버명·랙명 아래 별도로 표시합니다. 서버명 검색에서는 조회 가능한 IP 목록을 표시합니다. 배치된 검색 결과를 선택하면 노란 강조와 위치 표지가 약 5초간 맥동한 뒤 고정됩니다. 다른 선택·검색·화면 변경 시 해제됩니다. 동작 줄이기 설정에서는 점멸 없이 표시합니다. 0U 등 3D로 표시되지 않는 장비는 소속 랙을 강조합니다.
 
-- 현재 Location의 랙·서버명·Primary IP 및 인터페이스 IP·자산번호·시리얼을 검색합니다. 식별번호는 대소문자를 구분하지 않는 부분 검색이며 검색어 앞뒤 공백을 무시합니다. 결과에는 값이 있는 자산번호와 시리얼을 표시하고 일치한 값을 강조합니다. 전체 표시 체크박스를 꺼도 검색할 수 있습니다. 자산번호는 Device 커스텀 필드 `Asset_Number`의 응답 값만 사용합니다. 검색 결과를 클릭하면 배치된 장비의 전면으로 이동하고 강조합니다. 미배치 랙은 상세만 표시합니다.
+- 현재 Location의 랙·서버명·Primary IP 및 인터페이스 IP·식별자를 검색합니다. 식별자는 [장비 라벨 설정](#장비-라벨-설정)에서 고른 항목 중 자산 태그, 시리얼 번호, 텍스트·정수 커스텀 필드입니다. 대소문자를 구분하지 않는 부분 검색이며 검색어 앞뒤 공백을 무시합니다. 결과에는 값이 있는 식별자를 표시하고 일치한 값을 강조합니다. `장비 라벨 표시`를 꺼도 검색할 수 있습니다. 검색 결과를 클릭하면 배치된 장비의 전면으로 이동하고 강조합니다. 미배치 랙은 상세만 표시합니다.
 - 장비 상태 필터는 목록과 3D 장비에 함께 적용합니다. 상태 배지는 색상과 텍스트로 표시하며 이미지와 원래 장비 색상은 유지합니다.
 - U 번호·빈 슬롯 옵션은 전·후면 번호와 빈 U 안내선을 표시합니다. 역방향 U 번호도 반영합니다.
 - 랙 위에 사용/전체 U, 잔여 U, 장비 수, 사용률을 표시합니다. 70% 미만은 청록, 70% 이상 주황, 90% 이상 빨강입니다.
@@ -35,14 +42,14 @@ Location에 서버실 크기를 연결하고 기존 랙을 수동 배치하는 N
 
 - 저장소: https://github.com/redplug/netbox-room-3d
 - 설치 파일: [GitHub Releases](https://github.com/redplug/netbox-room-3d/releases)
-- 소스/패키지 버전: **v0.5.0** · [GitHub Releases](https://github.com/redplug/netbox-room-3d/releases)
+- 소스/패키지 버전: **v0.6.0** · [GitHub Releases](https://github.com/redplug/netbox-room-3d/releases)
 - 패키지 허용 범위: **NetBox 4.5.x / Python 3.12 이상**. 실제 통합 검증 버전은 **NetBox 4.5.0**입니다.
 
 이미 설치된 운영 서버는 **[기존 데이터 유지 업데이트 가이드](UPGRADE.md)**를 따르세요.
 
 ## 운영 서버 배포 전 확인
 
-v0.5.0 wheel과 SHA256SUMS는 로컬 산출물입니다. GitHub 게시와 운영 배포는 수행하지 않았습니다. 산출물 경로는 `dist/v0.5.0/`입니다. 검증 범위는 [v0.5.0 검증 기록](VERIFICATION-v0.5.0.md)을 확인하세요.
+v0.6.0은 아직 GitHub Releases에 게시하지 않았습니다. 아래 다운로드 명령은 게시된 뒤에 사용할 수 있습니다. 그 전에는 [소스에서 직접 설치](#소스에서-직접-설치)를 따르세요.
 
 기존 NetBox에 플러그인을 추가하는 방식입니다. 별도 NetBox 서버를 만들 필요가 없습니다.
 이 저장소의 `compose.yaml`은 샘플용이므로 운영 NetBox를 대체하는 용도로 실행하지 마세요.
@@ -50,30 +57,30 @@ v0.5.0 wheel과 SHA256SUMS는 로컬 산출물입니다. GitHub 게시와 운영
 1. 운영 NetBox 버전, 가상환경 경로 또는 Docker 이미지 태그를 확인합니다. 4.5.x 이외 버전은 현재 설치를 차단합니다.
 2. 운영과 동일한 버전의 검증 환경에서 먼저 설치합니다. 4.5.0 이외의 패치 버전까지 모두 테스트한 것은 아닙니다.
 3. 기존 DB, NetBox 설정 및 미디어를 백업합니다. 설치 시 플러그인용 DB 테이블이 추가됩니다.
-4. GitHub Releases에서 `netbox_room_3d-0.5.0-py3-none-any.whl`과 `SHA256SUMS`를 다운로드합니다.
+4. GitHub Releases에서 `netbox_room_3d-0.6.0-py3-none-any.whl`과 `SHA256SUMS`를 다운로드합니다.
    비공개 저장소는 권한이 있는 GitHub 계정으로 로그인해야 합니다.
 
 ```sh
 # 운영 Linux 호스트에서 실행합니다. 같은 버전의 재다운로드도 가능합니다.
 (
   set -eu
-  mkdir -p ./room3d-downloads/v0.5.0
-  cd ./room3d-downloads/v0.5.0
-  gh release download v0.5.0 --repo redplug/netbox-room-3d \
-    --pattern 'netbox_room_3d-0.5.0-py3-none-any.whl' --pattern SHA256SUMS \
+  mkdir -p ./room3d-downloads/v0.6.0
+  cd ./room3d-downloads/v0.6.0
+  gh release download v0.6.0 --repo redplug/netbox-room-3d \
+    --pattern 'netbox_room_3d-0.6.0-py3-none-any.whl' --pattern SHA256SUMS \
     --clobber
 
   # wheel이 실제로 있는지 확인하고 검증합니다.
   # 함께 받지 않은 소스 압축파일의 체크섬은 건너뜁니다.
-  test -s netbox_room_3d-0.5.0-py3-none-any.whl
+  test -s netbox_room_3d-0.6.0-py3-none-any.whl
   sha256sum --ignore-missing -c SHA256SUMS
 
   # 검증 성공 시에만 운영용 플러그인 패키지 보관 폴더로 복사합니다.
   sudo install -d -m 0755 /opt/netbox/plugin-wheels
-  sudo install -m 0644 netbox_room_3d-0.5.0-py3-none-any.whl \
-    /opt/netbox/plugin-wheels/netbox_room_3d-0.5.0-py3-none-any.whl
-  cmp netbox_room_3d-0.5.0-py3-none-any.whl \
-    /opt/netbox/plugin-wheels/netbox_room_3d-0.5.0-py3-none-any.whl
+  sudo install -m 0644 netbox_room_3d-0.6.0-py3-none-any.whl \
+    /opt/netbox/plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl
+  cmp netbox_room_3d-0.6.0-py3-none-any.whl \
+    /opt/netbox/plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl
 )
 ```
 
@@ -91,7 +98,7 @@ wheel에는 3D 화면의 JS/CSS가 포함되어 **운영 서버에 Node.js나 np
 
 ```sh
 sudo /opt/netbox/venv/bin/pip install \
-  /opt/netbox/plugin-wheels/netbox_room_3d-0.5.0-py3-none-any.whl
+  /opt/netbox/plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl
 ```
 
 `/opt/netbox/netbox/netbox/configuration.py`의 기존 `PLUGINS` 목록에 추가합니다.
@@ -132,16 +139,16 @@ netbox-room-3d
 # Dockerfile.room3d
 ARG NETBOX_IMAGE
 FROM ${NETBOX_IMAGE}
-COPY plugin-wheels/netbox_room_3d-0.5.0-py3-none-any.whl /tmp/
+COPY plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl /tmp/
 RUN /usr/local/bin/uv pip install --python /opt/netbox/venv/bin/python \
-    /tmp/netbox_room_3d-0.5.0-py3-none-any.whl
+    /tmp/netbox_room_3d-0.6.0-py3-none-any.whl
 ```
 
 ```sh
 # v4.5.0 환경 예시. 운영 이미지를 의도치 않게 업그레이드하지 마세요.
 docker build -f Dockerfile.room3d \
   --build-arg NETBOX_IMAGE=netboxcommunity/netbox:v4.5.0 \
-  -t netbox-with-room3d:0.5.0 .
+  -t netbox-with-room3d:0.6.0 .
 ```
 
 기존 Compose 설정에서 웹(`netbox`)과 작업자(`netbox-worker`, 사용 중이면 housekeeping 포함)가
@@ -181,10 +188,12 @@ docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage
 | 최초 레이아웃 생성 | `netbox_room_3d.add_roomlayout` |
 | 기존 레이아웃 편집 | `netbox_room_3d.change_roomlayout` |
 | 개별 장비 첨부 이미지 | `extras.view_imageattachment` |
+| 장비 라벨 설정 변경 | `netbox_room_3d.change_labelsettings` (권한 화면의 `Room 3D > Device Label Settings`에 `change`) |
+| 역할·테넌트·기본 IP 라벨 값 조회 | `dcim.view_devicerole`, `tenancy.view_tenant`, `ipam.view_ipaddress` |
 
 ## 업데이트 / 되돌리기
 
-**[UPGRADE.md](UPGRADE.md)**에 기존 설치의 Linux/systemd·Docker 업데이트, 백업, 데이터 비교 및 롤백 절차를 정리했습니다. v0.5.0에는 DB 마이그레이션이 없으며 기존 데이터와 호환됩니다. 격자 시작 위치를 저장한 뒤 구버전에서 재저장하면 해당 설정이 사라질 수 있으므로 롤백 주의사항을 확인하세요.
+**[UPGRADE.md](UPGRADE.md)**에 기존 설치의 Linux/systemd·Docker 업데이트, 백업, 데이터 비교 및 롤백 절차를 정리했습니다. v0.6.0에는 DB 마이그레이션 `0002_labelsettings`가 있어 `migrate` 실행이 필요합니다. 기존 레이아웃 데이터는 바꾸지 않습니다. 격자 시작 위치를 저장한 뒤 구버전에서 재저장하면 해당 설정이 사라질 수 있으므로 롤백 주의사항을 확인하세요.
 
 ## 문제 해결
 
@@ -195,6 +204,7 @@ docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage
 | 이전 상단 제목이 계속 보임 | 새 wheel 설치 및 collectstatic 후 브라우저 강력 새로고침 |
 | 이미지가 색상으로 보임 | Device Type의 해당 면 이미지 등록, 인증 상태, MEDIA_ROOT 볼륨/미디어 프록시 |
 | 저장 버튼 비활성 | 변경 여부, 겹침/경계 오류, 레이아웃 생성·편집 권한 |
+| 업데이트 후 라벨이 자산 태그로 바뀌거나 비어 있음 | 라벨 설정을 저장하기 전에는 `asset_tag`와 `serial`을 표시함. [장비 라벨 설정](#장비-라벨-설정)에서 사용할 항목을 골라 저장 |
 | 저장 409 | 다른 편집자가 먼저 저장함. 변경사항을 기록한 뒤 다시 불러오기 |
 | 읽기 전용 경고 | 참조 랙 이동/삭제 또는 객체 조회 권한 제한. 관리자에게 참조 정리 요청 |
 
@@ -282,8 +292,9 @@ python manage.py collectstatic --no-input
 - 조회: `dcim.view_location`, `dcim.view_rack`, `dcim.view_device`, `dcim.view_devicetype`, `netbox_room_3d.view_roomlayout`.
 - 이미지 첨부 조회: `extras.view_imageattachment`. 편집: `netbox_room_3d.add_roomlayout` / `change_roomlayout`.
 - 모든 조회는 NetBox 객체 권한으로 제한합니다. 제한된 기존 배치가 있으면 숨기고 레이아웃 전체를 읽기 전용으로 표시합니다.
+- 장비 라벨 설정은 NetBox 전체에 하나이며 레이아웃과 따로 저장합니다. 변경: `netbox_room_3d.change_labelsettings`.
 - PUT은 로그인 세션·CSRF·객체 편집 권한·Location 범위·치수·충돌·revision을 검증합니다.
-- URL: `plugins/room-3d/data/locations/` (목록), `…/locations/<id>/` (GET/PUT).
+- URL: `plugins/room-3d/data/locations/` (목록), `…/locations/<id>/` (GET/PUT), `plugins/room-3d/data/label-settings/` (GET/POST).
   이는 뷰어 전용 세션 인증 JSON 엔드포인트이며 NetBox의 토큰 REST API는 아닙니다.
 - 이미지: 개별 장비 지정 → Device Type 해당 면 이미지 → 개별 색상 → Device Role 색상.
 - 치수 미등록 시 기본 표시 치수로 보완하며 UI에 추정값임을 표시합니다.
@@ -435,9 +446,28 @@ DB 변경이나 기존 배치의 자동 재저장은 없습니다. 읽기 전용
 - 가상 장비는 레이아웃의 `planned_devices`에 저장됩니다. 0.5U 단위, 전·후면, 전체 깊이 장비, 역방향 U 번호와 시작 U 변경을 지원합니다. 기존 데이터에 이 필드가 없으면 빈 목록으로 처리합니다.
 - 예약은 예약 객체의 원본 링크로 확인합니다. 데모 모드는 샘플 예약과 샘플 Device Type을 사용하며 실제 NetBox 인벤토리와 구분합니다.
 
-## 장비 자산번호·시리얼 표시
+## 장비 라벨 설정
 
-NetBox Device의 커스텀 필드 `Asset_Number`와 기본 `serial` 값이 있으면 장비의 전·후면에 표시합니다. 하단의 `자산번호 전체 표시`, `시리얼 번호 전체 표시` 체크박스로 각각 전체 장비의 해당 표시를 켜거나 끕니다. 기본값은 표시이며, 빈 값·공백만 있는 값은 라벨을 만들지 않습니다. 표시 전환은 원본 장비와 레이아웃 저장 데이터를 변경하지 않습니다.
+도구 줄의 `장비 라벨 설정`에서 장비 전·후면에 표시할 항목을 고릅니다. 저장한 설정이 없으면 `asset_tag`(자산 태그)와 `serial`(시리얼 번호)을 표시합니다.
+
+1. 항목을 1~4개 체크하고 `↑`·`↓`로 순서를 정합니다. 저장하기 전에도 3D 화면에 바로 미리 보입니다.
+2. `저장`을 누르면 NetBox 전체에 적용됩니다. 다른 사용자는 화면을 다시 불러올 때 새 설정을 봅니다.
+3. `취소`를 누르거나, 저장하지 않고 패널을 닫거나 Location을 바꾸면 저장된 설정으로 돌아갑니다.
+
+| 구분 | 고를 수 있는 항목 |
+|---|---|
+| 기본 필드 (항상 표시) | 자산 태그, 시리얼 번호, 이름, 설명, 상태, 모델, 역할, 테넌트, 기본 IP |
+| Device 커스텀 필드 (자동 추가) | text, longtext, integer, decimal, boolean, date, datetime, url, select, multiselect 타입. object, multiobject, json 타입은 제외 |
+
+- 커스텀 필드는 NetBox에 설정한 Label로 표시하며, Label이 없으면 필드 이름으로 표시합니다.
+- 식별자 검색과 품질 리포트의 없음·중복 검사는 고른 항목 중 자산 태그, 시리얼 번호, text·integer 커스텀 필드에만 적용합니다. 나머지 항목은 라벨, 장비 상세, CSV에만 나옵니다.
+- 빈 값과 공백만 있는 값은 라벨을 만들지 않습니다. 숫자 `0`은 표시합니다.
+- 조회 권한이 없는 모델·역할·테넌트·IP의 값은 비워 둡니다.
+- 설정을 바꾸려면 `netbox_room_3d.change_labelsettings` 권한이 필요합니다. 권한이 없으면 패널은 읽기 전용입니다.
+- 고른 커스텀 필드를 NetBox에서 삭제하면 그 항목은 건너뜁니다. 남는 항목이 없으면 기본값으로 돌아갑니다.
+- 하단의 `장비 라벨 표시` 체크박스는 내 화면에서만 전체 라벨을 켜거나 끕니다. 라벨 설정과 표시 전환은 원본 장비와 레이아웃 저장 데이터를 변경하지 않습니다.
+
+예: 자산번호를 커스텀 필드 `Asset_Number`로 관리한다면 목록에서 그 필드와 `시리얼 번호`를 골라 저장합니다.
 
 ## 워킹 모드 시점 높이
 

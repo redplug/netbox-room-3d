@@ -3,6 +3,7 @@ from django.contrib.contenttypes.models import ContentType
 from dcim.models import Device, DeviceType, Location, Rack
 from extras.models import CustomField
 
+from .models import LabelSettings
 from .tests import RoomAPITest
 
 
@@ -12,6 +13,7 @@ class DeviceIdentifiersTest(TestCase):
         RoomAPITest.setUpTestData.__func__(cls)
         cls.asset_field = CustomField.objects.create(name='Asset_Number', label='자산번호', type='text')
         cls.asset_field.object_types.add(ContentType.objects.get_for_model(Device), ContentType.objects.get_for_model(Rack))
+        LabelSettings.objects.create(pk=1, selected=['cf:Asset_Number', 'serial'])
 
     setUp = RoomAPITest.setUp
     grant = RoomAPITest.grant
@@ -27,9 +29,7 @@ class DeviceIdentifiersTest(TestCase):
         self.device.serial = 'ROOM3D-SERIAL-001'
         self.device.save()
         row = self.row()
-        self.assertEqual(row['asset_number'], 'ROOM3D-ASSET-001')
-        self.assertEqual(row['asset_tag'], 'NATIVE-TAG-NOT-ASSET-NUMBER')
-        self.assertEqual(row['serial'], 'ROOM3D-SERIAL-001')
+        self.assertEqual(row['labels'], {'cf:Asset_Number': 'ROOM3D-ASSET-001', 'serial': 'ROOM3D-SERIAL-001'})
         self.device.refresh_from_db()
         self.assertEqual(self.device.custom_field_data, {'Asset_Number': 'ROOM3D-ASSET-001'})
         self.assertEqual(self.device.asset_tag, 'NATIVE-TAG-NOT-ASSET-NUMBER')
@@ -43,8 +43,7 @@ class DeviceIdentifiersTest(TestCase):
                 self.device.custom_field_data = {'Asset_Number': value}
                 self.device.save()
                 row = self.row()
-                self.assertEqual(row['asset_number'], '')
-                self.assertEqual(row['serial'], '')
+                self.assertEqual(row['labels'], {'cf:Asset_Number': '', 'serial': ''})
 
     def test_missing_or_wrong_case_custom_field_does_not_use_asset_tag(self):
         self.device.asset_tag = 'DO-NOT-SUBSTITUTE'
@@ -52,12 +51,12 @@ class DeviceIdentifiersTest(TestCase):
             with self.subTest(fields=fields):
                 self.device.custom_field_data = fields
                 self.device.save()
-                self.assertEqual(self.row()['asset_number'], '')
+                self.assertEqual(self.row()['labels']['cf:Asset_Number'], '')
 
     def test_zero_custom_asset_number_is_not_treated_as_empty(self):
         self.device.custom_field_data = {'Asset_Number': 0}
         self.device.save()
-        self.assertEqual(self.row()['asset_number'], '0')
+        self.assertEqual(self.row()['labels']['cf:Asset_Number'], '0')
 
     def test_hidden_devices_do_not_disclose_identifiers(self):
         self.device.asset_tag = 'HIDDEN-ASSET'

@@ -1,10 +1,13 @@
 import json
 
+from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 from django.urls import reverse
 from dcim.models import Device, DeviceType, Location, Rack
+from extras.models import CustomField
 
 from .capacity import find_free_units
+from .models import LabelSettings
 from .tests import RoomAPITest
 from .validation import SceneError
 
@@ -21,14 +24,17 @@ class DiscoveryTest(TestCase):
         return reverse('plugins:netbox_room_3d:devices')
 
     def test_identifiers_use_only_exact_custom_field_and_zero_is_present(self):
+        field = CustomField.objects.create(name='Asset_Number', type='integer')
+        field.object_types.add(ContentType.objects.get_for_model(Device))
+        LabelSettings.objects.create(pk=1, selected=['cf:Asset_Number', 'serial'])
+        self.device.refresh_from_db()
         self.device.custom_field_data = {'Asset_Number': 0, 'asset_number': 'WRONG'}
         self.device.asset_tag = 'NATIVE-NOT-USED'
         self.device.serial = 'SN-1'
         self.device.save()
         response = self.client.get(self.endpoint())
         row = response.json()['devices'][0]
-        self.assertEqual(row['asset_number'], '0')
-        self.assertEqual(row['serial'], 'SN-1')
+        self.assertEqual(row['labels'], {'cf:Asset_Number': '0', 'serial': 'SN-1'})
         self.assertNotIn('NATIVE-NOT-USED', response.content.decode())
         self.assertEqual(row['rack_id'], self.rack.pk)
         self.assertEqual(row['location_id'], self.location.pk)

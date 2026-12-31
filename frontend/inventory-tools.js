@@ -3,6 +3,7 @@ import './inventory-tools.css';
 import { operation } from './operations-api.js';
 import { dimensions, deviceBottom, U } from './geometry.js';
 import { createDiscoveryScope, candidateOverlayKey } from './inventory-lifecycle.js';
+import { identifierFields, labelValue } from './labels.js';
 import { escapeHTML as esc, identifierMatches, qualityRows, qualityCSV, deviceDetailsHTML, targetFromURL, targetURL, selectedShareTarget } from './inventory-discovery.js';
 
 const button = (action,text,id='') => `<button type="button" class="r3-btn small" data-inventory="${action}" data-id="${esc(id)}">${text}</button>`;
@@ -16,6 +17,10 @@ export function createInventoryTools(root, api, get) {
   root.append(dialog);
   const body = dialog.querySelector('form'), status = dialog.querySelector('[role=status]');
   let tab = 'search', rows = [], query = '', issues = [], detail = null, free = null, pending = false, generation = 0, freeKey = '', overlay = null, overlayKey = '', searchLimit = 100;
+  // Rows and details keep the label fields they were fetched with.
+  let rowFields = [], detailFields = [];
+  const stale = fields => JSON.stringify(fields) !== JSON.stringify(get().labelFields);
+  const keysOf = fields => fields.map(f => f.key);
   const message = (text='',error=false) => {status.textContent=text;status.classList.toggle('error',error);};
   const discovery = createDiscoveryScope();
   const stopPending = () => {generation++;discovery.cancel();pending=false;};
@@ -33,28 +38,29 @@ export function createInventoryTools(root, api, get) {
   }
   function baseURL() {return api.demo ? window.location.href : new URL('../../',new URL(api.url,window.location.href)).href;}
   function rowContext(d) {return `${d.location || (d.location_unassigned?'Location 미할당':'Location 조회 불가')} / ${d.rack || (d.rack_unassigned?'랙 미할당':'랙 조회 불가')} / ${d.position==null?'U 없음':`U${d.position}`}`;}
-  function resultHTML(d,extra='') {return `<div class="r3-inventory-result"><strong>${esc(d.name)}</strong><small>${esc(rowContext(d))}</small><small>자산번호: ${esc(d.asset_number??'') || '없음'} · 시리얼: ${esc(d.serial??'') || '없음'}</small>${extra}${button('focus','위치 보기',d.id)}${button('detail','상세',d.id)}${button('share','링크 복사',d.id)}</div>`;}
+  function resultHTML(d,extra='') {return `<div class="r3-inventory-result"><strong>${esc(d.name)}</strong><small>${esc(rowContext(d))}</small>${identifierFields(rowFields).length ? `<small>${identifierFields(rowFields).map(f=>`${esc(f.label)}: ${esc(labelValue(d,f.key)) || '없음'}`).join(' · ')}</small>` : ''}${extra}${button('focus','위치 보기',d.id)}${button('detail','상세',d.id)}${button('share','링크 복사',d.id)}</div>`;}
   function renderResults() {
     const target=body.querySelector('.r3-inventory-results');if(!target)return;
-    const matches=rows.filter(d=>identifierMatches(d,query));
-    target.innerHTML=query.trim() ? `<p>${matches.length}개 일치 · ${Math.min(matches.length,searchLimit)}개 표시</p>${matches.slice(0,searchLimit).map(d=>resultHTML(d)).join('') || '일치하는 장비 없음'}${matches.length>searchLimit?button('more','더 보기'):''}` : '<p>Asset_Number 또는 시리얼을 입력하세요.</p>';
+    const matches=rows.filter(d=>identifierMatches(d,query,rowFields));
+    target.innerHTML=query.trim() ? `<p>${matches.length}개 일치 · ${Math.min(matches.length,searchLimit)}개 표시</p>${matches.slice(0,searchLimit).map(d=>resultHTML(d)).join('') || '일치하는 장비 없음'}${matches.length>searchLimit?button('more','더 보기'):''}` : '<p>식별자를 입력하세요.</p>';
   }
   function render() {
     if (tab==='search') {
-      body.innerHTML=`<p>조회 권한이 있는 모든 Location의 Device만 검색합니다. Asset_Number·표준 시리얼의 대소문자 구분 없는 부분 일치입니다.</p><label>자산번호 / 시리얼<input type="search" name="identifier" value="${esc(query)}" aria-label="전체 Location 식별자 검색"></label>${button('refresh','인벤토리 새로고침')}<div class="r3-inventory-results"></div>`;renderResults();
+      const names=identifierFields(rowFields).map(f=>esc(f.label));
+      body.innerHTML=`<p>조회 권한이 있는 모든 Location의 Device만 검색합니다. ${names.length?`${names.join(' · ')}의 대소문자 구분 없는 부분 일치입니다.`:'선택한 라벨 항목에 식별자가 없습니다. 장비 라벨 설정에서 식별자 항목을 고르세요.'}</p><label>${names.join(' / ')||'식별자'}<input type="search" name="identifier" value="${esc(query)}" aria-label="전체 Location 식별자 검색"></label>${button('refresh','인벤토리 새로고침')}<div class="r3-inventory-results"></div>`;renderResults();
     } else if (tab==='quality') {
-      issues=qualityRows(rows);
+      issues=qualityRows(rows,rowFields);
       body.innerHTML=`<p>현재 조회 권한 범위의 장비 ${rows.length}개 중 ${issues.length}개에 문제가 있습니다. 중복은 공백 제거·대소문자 무시 기준이며, 숨겨진 장비는 검사하지 않습니다. 전체 NetBox의 유일성을 보장하지 않습니다.</p>${button('refresh','리포트 새로고침')}${button('csv','CSV 내보내기')}<div class="r3-inventory-results">${issues.map(({device,issues})=>resultHTML(device,`<small>${esc(issues.join(' · '))}</small>`)).join('') || '<p>조회 범위 내에서 발견된 문제가 없습니다.</p>'}</div>`;
-    } else if(tab==='detail') body.innerHTML=detail?deviceDetailsHTML(detail):'<p>장비를 선택하세요.</p>';
+    } else if(tab==='detail') body.innerHTML=detail?deviceDetailsHTML(detail,'',detailFields):'<p>장비를 선택하세요.</p>';
     else {
       body.innerHTML=`<p>현재 Location과 하위 포함 설정, 저장 전 가상 계획을 사용합니다. 예약은 모든 상태를 점유로 처리합니다. 조회 범위가 불완전한 랙은 가용으로 추정하지 않습니다.</p><label>필요 높이 (정수 U)<input name="height" type="number" min="1" max="10000" step="1" value="${free?.device_type.u_height || 1}" required></label><label>장착면<select class="no-ts" name="face"><option value="front">전면</option><option value="rear" ${free?.face==='rear'?'selected':''}>후면</option></select></label><label><input name="full_depth" type="checkbox" ${free?.device_type.full_depth?'checked':''}> 전체 깊이 (양면 모두 비어 있어야 함)</label>${button('calculate','연속 공간 조회')}<p>전력·중량·실측 깊이는 별도 확인이 필요합니다. 시작 U는 0.5U 단위입니다.</p>${free?`<p>${free.candidates.length}개 후보 · ${free.unknown_racks}개 계산 불가</p><div class="r3-inventory-results">${free.candidates.map(r=>`<div class="r3-inventory-result"><strong>${esc(r.rack)}</strong><small>최대 연속 ${r.max_contiguous_u}U · 가용 ${r.free_u}U</small><label>시작 U<select class="no-ts" name="free-${r.rack_id}">${r.positions.map(u=>`<option value="${u}">U${u}</option>`).join('')}</select></label>${button('candidate','3D 후보 강조',r.rack_id)}</div>`).join('')}${free.excluded.map(r=>`<div class="r3-inventory-result">${esc(r.rack)}: ${esc(r.reason)}</div>`).join('')}</div>`:''}`;
     }
     body.querySelectorAll('button').forEach(b=>{if(!['more'].includes(b.dataset.inventory))b.disabled=pending;});
   }
   async function refreshRows() {
-    const wanted=++generation,ticket=discovery.start();pending=true;render();message('조회 가능한 인벤토리를 불러오고 있습니다.');
+    const wanted=++generation,ticket=discovery.start();if(stale(rowFields))rows=[];rowFields=get().labelFields;pending=true;render();message('조회 가능한 인벤토리를 불러오고 있습니다.');
     const current=()=>wanted===generation&&ticket.current()&&dialog.open;
-    try {const result=await api.devices(undefined,{signal:ticket.signal});if(!current())return;rows=result.devices;message(`${rows.length}개 장비 · 조회 권한 범위`);}
+    try {const result=await api.devices(undefined,{signal:ticket.signal,labelKeys:keysOf(rowFields)});if(!current())return;rows=result.devices;message(`${rows.length}개 장비 · 조회 권한 범위`);}
     catch(error){if(current()){rows=[];message(error.message,true);}}
     finally{if(current()){pending=false;render();}}
   }
@@ -64,11 +70,11 @@ export function createInventoryTools(root, api, get) {
     return row;
   }
   async function showDevice(id,focus=false) {
-    const wanted=++generation,ticket=discovery.start();pending=true;render();
+    const wanted=++generation,ticket=discovery.start(),fields=get().labelFields;pending=true;render();
     const current=()=>wanted===generation&&ticket.current()&&dialog.open;
     try {
-      const row=await currentDevice(id,{signal:ticket.signal});if(!current())return;
-      detail=row;
+      const row=await currentDevice(id,{signal:ticket.signal,labelKeys:keysOf(fields)});if(!current())return;
+      detail=row;detailFields=fields;
       if(focus&&row.location_id&&row.rack_id) {
         const moved=await get().navigate({location:row.location_id,rack:row.rack_id,device:row.id});
         if(!current())return;
@@ -100,7 +106,7 @@ export function createInventoryTools(root, api, get) {
   }
   dialog.addEventListener('cancel',()=>{stopPending();});
   dialog.addEventListener('close',()=>{if(!dialog.open)stopPending();});
-  launcher.addEventListener('click',()=>{dialog.showModal();render();if(tab==='search'||tab==='quality')void refreshRows();});
+  launcher.addEventListener('click',()=>{if(tab==='detail'&&stale(detailFields))tab='search';dialog.showModal();render();if(tab==='search'||tab==='quality')void refreshRows();});
   share.addEventListener('click',async()=>{
     const c=get();if(!c.locationId)return;
     const location=c.locationId,rackId=c.selected?.rackId,deviceId=c.selected?.deviceId;
@@ -121,13 +127,13 @@ export function createInventoryTools(root, api, get) {
     const action=b.dataset.inventory,id=Number(b.dataset.id);
     try {
       if(action==='close'){stopPending();dialog.close();return;}
-      if(['search','quality','free'].includes(action)){stopPending();tab=action;render();if(action!=='free'&&!rows.length)await refreshRows();return;}
+      if(['search','quality','free'].includes(action)){stopPending();tab=action;render();if(action!=='free'&&(!rows.length||stale(rowFields)))await refreshRows();return;}
       if(action==='refresh'){await refreshRows();return;}
       if(action==='more'){searchLimit+=100;renderResults();return;}
       if(action==='focus'||action==='detail'){await showDevice(id,action==='focus');return;}
       if(action==='share'){await shareDialogDevice(id);return;}
       if(action==='csv'){
-        const url=URL.createObjectURL(new Blob([qualityCSV(issues)],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='room3d-inventory-quality.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return;
+        const url=URL.createObjectURL(new Blob([qualityCSV(issues,rowFields)],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='room3d-inventory-quality.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return;
       }
       if(action==='calculate'){
         if(!body.reportValidity())return;
@@ -147,7 +153,7 @@ export function createInventoryTools(root, api, get) {
     async resolveLink(){
       try {
         const target=targetFromURL(window.location.href);if(!target.device&&!target.rack)return;
-        if(target.device){const d=await currentDevice(target.device);if(target.rack&&target.rack!==d.rack_id||target.location&&target.location!==d.location_id)throw Error('공유 대상이 이동했거나 사용할 수 없습니다.');if(!d.location_id||!d.rack_id){detail=d;tab='detail';render();dialog.showModal();return;}Object.assign(target,{location:d.location_id,rack:d.rack_id});}
+        if(target.device){const fields=get().labelFields,d=await currentDevice(target.device,{labelKeys:keysOf(fields)});if(target.rack&&target.rack!==d.rack_id||target.location&&target.location!==d.location_id)throw Error('공유 대상이 이동했거나 사용할 수 없습니다.');if(!d.location_id||!d.rack_id){detail=d;detailFields=fields;tab='detail';render();dialog.showModal();return;}Object.assign(target,{location:d.location_id,rack:d.rack_id});}
         if(!target.location)throw Error('공유 링크에 Location이 없습니다.');
         await get().navigate(target);
       }catch(error){get().notice(error.message,true);}

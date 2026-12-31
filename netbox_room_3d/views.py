@@ -14,6 +14,7 @@ from dcim.models import Location, Rack
 from . import Room3DConfig
 from .models import RoomLayout
 from .history import append_history
+from .labels import requested_fields
 from .services import inventory, visible_scene
 from .validation import SceneError, integer, validate_scene
 from .capacity import validate_planned
@@ -70,10 +71,14 @@ def location_scene(request, pk):
     existing = RoomLayout.objects.filter(location=location).first()
     if existing and not RoomLayout.objects.restrict(request.user, 'view').filter(pk=existing.pk).exists():
         raise PermissionDenied
+    try:
+        label_fields = requested_fields(request)
+    except SceneError as exc:
+        return JsonResponse({'error': str(exc)}, status=400)
     if request.method == 'GET':
         include = request.GET.get('descendants')
         include = include == 'true' if include is not None else bool(existing and existing.include_descendants)
-        racks = inventory(request.user, location, include)
+        racks = inventory(request.user, location, include, label_fields)
         return response_data(request, location, existing, racks)
     if len(request.body) > 2_000_000:
         return JsonResponse({'error': '레이아웃 데이터가 너무 큽니다.'}, status=413)
@@ -93,7 +98,7 @@ def location_scene(request, pk):
                 raise PermissionDenied
             if revision != (room.revision if room else 0):
                 return JsonResponse({'error': '다른 사용자가 먼저 저장했습니다. 변경 내용을 기록한 뒤 다시 불러오세요.'}, status=409)
-            racks = inventory(request.user, location, payload.get('include_descendants') is True)
+            racks = inventory(request.user, location, payload.get('include_descendants') is True, label_fields)
             if room:
                 # Check the old scope so explicitly removing descendants is allowed.
                 previous_racks = inventory(request.user, location, room.include_descendants)

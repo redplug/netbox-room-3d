@@ -16,7 +16,8 @@ from django.views.decorators.http import require_http_methods
 from dcim import models as dcim
 
 from .history import append_history, snapshot
-from .models import RoomLayout
+from .labels import can_edit, settings_data, validate_fields
+from .models import LabelSettings, RoomLayout
 from .services import inventory, visible_scene
 from .validation import SceneError, integer, validate_scene
 from .views import response_data
@@ -301,3 +302,19 @@ def device_types(request, pk):
     query = request.GET.get('q', '')[:100]
     rows = list(dcim.DeviceType.objects.restrict(request.user, 'view').filter(model__icontains=query).order_by('model', 'pk')[:201])
     return JsonResponse({'device_types': [type_row(dt) for dt in rows[:200]], 'truncated': len(rows) > 200})
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+@guarded
+def label_settings(request):
+    if request.method == 'POST':
+        if not can_edit(request.user):
+            raise PermissionDenied
+        selected = validate_fields(body(request).get('selected'))
+        with transaction.atomic():
+            LabelSettings.objects.update_or_create(pk=1, defaults={'selected': selected})
+            # Constrained permissions must also allow the row as saved.
+            if not can_edit(request.user):
+                raise PermissionDenied
+    return JsonResponse(settings_data(request.user))

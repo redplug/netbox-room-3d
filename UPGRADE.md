@@ -1,3 +1,61 @@
+# v0.6.0 장비 라벨 설정 업데이트
+
+v0.6.0은 커스텀 필드 `Asset_Number`를 고정해서 읽는 대신, 장비 라벨 항목을 Room 3D 화면에서 고르게 합니다. 아직 GitHub Releases에 게시하지 않았습니다.
+
+업데이트 전에 두 가지를 확인하십시오.
+
+- **`migrate`가 필요합니다.** 라벨 설정을 저장할 테이블을 만드는 마이그레이션 `0002_labelsettings`가 추가됩니다. 기존 레이아웃 데이터는 바꾸지 않습니다.
+- **`Asset_Number`는 자동으로 선택되지 않습니다.** 업데이트 후 화면에서 한 번 직접 골라 저장해야 합니다. 그 전까지는 라벨·검색·품질 리포트·CSV에 `asset_tag`와 `serial`을 사용하므로, `asset_tag`가 비어 있는 장비는 자산번호가 없는 것으로 보입니다.
+
+## 1. 설치
+
+1. [업데이트 전 준비](#1-업데이트-전-준비)에 따라 DB, 설정, 미디어를 백업하고 사용자 저장을 중지합니다.
+2. `netbox_room_3d-0.6.0-py3-none-any.whl`을 체크섬으로 확인하고 `/opt/netbox/plugin-wheels/`에 보관합니다.
+3. 새 버전을 설치하고 마이그레이션을 적용합니다. 경로와 서비스 이름은 현재 설치에 맞게 바꾸십시오.
+
+Linux/systemd:
+
+```sh
+sudo systemctl stop netbox netbox-rq
+sudo /opt/netbox/venv/bin/pip install --upgrade --no-deps \
+  /opt/netbox/plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl
+cd /opt/netbox/netbox
+sudo /opt/netbox/venv/bin/python manage.py migrate --no-input
+sudo /opt/netbox/venv/bin/python manage.py showmigrations netbox_room_3d
+sudo /opt/netbox/venv/bin/python manage.py collectstatic --no-input
+sudo /opt/netbox/venv/bin/python manage.py check
+sudo systemctl start netbox netbox-rq
+```
+
+v0.6.0이 게시된 뒤에는 `sh deploy.sh 0.6.0`이 `migrate`를 포함한 위 과정을 대신합니다.
+
+기존 netbox-docker: [3B 절차](#3b-기존-netbox-docker-커스텀-이미지)대로 새 이미지를 만들고 서비스를 다시 만든 뒤 실행합니다. 3B의 "추가 작업이 없습니다"라는 설명은 v0.3.3 기준이며 v0.6.0에는 적용되지 않습니다.
+
+```sh
+docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py migrate --no-input
+docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py showmigrations netbox_room_3d
+docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py collectstatic --no-input
+docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py check
+```
+
+`showmigrations`에 `[X] 0001_initial`과 `[X] 0002_labelsettings`가 모두 보여야 합니다. 브라우저를 강력 새로고침하고 상태바에 `Room 3D v0.6.0`이 표시되는지 확인합니다.
+
+## 2. `Asset_Number`를 다시 표시하기
+
+v0.5.0까지 `Asset_Number`를 사용했다면 한 번만 하면 됩니다. 슈퍼유저이거나 `netbox_room_3d.change_labelsettings` 권한이 있어야 합니다. 권한은 관리자 → 권한의 `Room 3D > Device Label Settings`에 `change`로 부여합니다.
+
+1. Room 3D에서 `장비 라벨 설정`을 엽니다.
+2. `자산 태그`의 체크를 풀고 `Asset_Number` 커스텀 필드를 체크합니다. 커스텀 필드에 Label이 있으면 목록에는 필드 이름 대신 그 Label이 나옵니다. `시리얼 번호`는 체크한 상태로 둡니다.
+3. 필요하면 `↑`로 순서를 바꾸고, 3D 화면의 미리 보기를 확인한 뒤 `저장`을 누릅니다.
+
+저장하면 모든 사용자와 Location에 적용됩니다. 커스텀 필드의 타입이 text 또는 integer여야 식별자 검색과 품질 리포트에도 사용됩니다. 커스텀 필드 정의와 값은 변경하지 않습니다.
+
+## 3. v0.5.0으로 되돌리기
+
+백업을 보관한 상태에서 v0.5.0 wheel을 `--no-deps`로 다시 설치하고 `collectstatic`, `check` 후 서비스를 시작합니다. 라벨 설정 테이블은 남겨 두어도 v0.5.0 동작에 영향이 없으므로 마이그레이션을 되돌릴 필요가 없습니다. v0.5.0은 다시 `Asset_Number`를 고정해서 읽습니다.
+
+---
+
 # v0.5.0 배치 도구 업데이트
 
 v0.5.0은 CSV/JSON 배치 가져오기와 변경 비교 기반 작업 지시서를 추가합니다. 기존 DB·레이아웃 JSON과 마이그레이션은 변경하지 않습니다. 로컬 패키지와 검증 근거는 `dist/v0.5.0/` 및 [검증 기록](VERIFICATION-v0.5.0.md)입니다. GitHub 릴리스·운영 배포는 아직 수행하지 않았습니다.
@@ -18,7 +76,7 @@ v0.4.0은 현재 로컬 패키징 버전이며 GitHub 릴리스 게시와 운영
 4. 기존 배포 절차에 따라 `collectstatic --no-input`, `check`, 웹/worker 재시작과 브라우저 강력 새로고침을 수행합니다. 앱 상태바에서 Room 3D v0.4.0을 확인합니다. 이 문서 작성 중 실제 운영 명령은 실행하지 않았습니다.
 5. 기존 배치·revision·인벤토리가 보존되는지 비교하고, 새 검색·상세·품질 CSV·연속 U·공유 링크와 기존 워킹/식별자 표시를 확인합니다.
 
-새 스키마/마이그레이션은 없습니다. Device·Rack·Location·DeviceType·Interface·IPAddress 및 예약의 기존 조회 권한과 객체 제한이 적용됩니다. 조회 범위가 불완전한 용량은 가용으로 추정하지 않습니다. 품질 리포트의 중복은 조회 가능한 범위에 한정됩니다. 자산번호는 Device `Asset_Number`만 사용합니다.
+새 스키마/마이그레이션은 없습니다. Device·Rack·Location·DeviceType·Interface·IPAddress 및 예약의 기존 조회 권한과 객체 제한이 적용됩니다. 조회 범위가 불완전한 용량은 가용으로 추정하지 않습니다. 품질 리포트의 중복은 조회 가능한 범위에 한정됩니다. 식별자로 사용할 항목은 v0.6.0부터 라벨 설정에서 고릅니다.
 
 `deploy.sh`의 동작은 변경하지 않았습니다. 향후 v0.4.0이 게시된 후에만 `sh deploy.sh 0.4.0`을 사용합니다. 현재 패키징 작업은 해당 스크립트나 운영 배포를 실행하지 않습니다. `seed_room3d_demo`, `flush`, `migrate zero`, 볼륨 삭제는 업데이트 절차가 아닙니다.
 
@@ -217,12 +275,8 @@ DB 백업 복원은 실제 데이터 손상 확인 시에만 별도 복구 계�
 
 ### 장비 식별정보 표시
 
-v0.3.2은 실제 장비 조회 응답에 자산번호·시리얼 번호를 포함하고 전·후면에 표시합니다. 새 권한이나 DB 변경은 필요하지 않습니다. 기존 장비 조회 권한을 그대로 적용합니다. 배포 후 강력 새로고침하면 하단에 두 개의 전체 표시 체크박스가 나타납니다.
-
-### v0.3.2 자산번호 필드 수정
-
-자산번호는 기본 `asset_tag`가 아닌 Device의 커스텀 필드 `Asset_Number`에서 읽습니다. 내부 필드 이름은 대소문자를 구분합니다. 커스텀 필드가 없거나 비어 있으면 기본 자산 태그를 대신 표시하지 않습니다. 숫자 0은 표시합니다. 시리얼 번호는 기존 기본 필드 `serial`을 유지합니다. Rack에도 같은 필드가 적용되어 있더라도 장비 라벨은 해당 Device의 값만 사용합니다. 기존 커스텀 필드 정의와 데이터는 변경하지 않습니다.
+v0.3.2~v0.5.0은 커스텀 필드 하나와 시리얼 번호를 고정해서 표시했습니다. v0.6.0부터는 표시·검색할 항목을 화면에서 고릅니다. 위의 [v0.6.0 업데이트 안내](#v060-장비-라벨-설정-업데이트)를 따르십시오.
 
 ### v0.3.3 식별번호 검색
 
-검색창에서 자산번호와 시리얼의 일부를 입력해 장비를 찾습니다. 대소문자와 검색어 앞뒤 공백을 무시하고 숫자 0을 유효한 값으로 처리합니다. 결과에서 일치한 식별번호를 강조합니다. Device 커스텀 필드 `Asset_Number`만 자산번호로 사용하며 표시 체크박스와 검색은 독립적입니다. 읽기 전용 사용자도 조회 가능한 현재 Location 장비를 검색할 수 있습니다. DB 마이그레이션은 없습니다.
+검색창에서 식별자의 일부를 입력해 장비를 찾습니다. 대소문자와 검색어 앞뒤 공백을 무시하고 숫자 0을 유효한 값으로 처리합니다. 결과에서 일치한 식별번호를 강조합니다. 표시 체크박스와 검색은 독립적입니다. 읽기 전용 사용자도 조회 가능한 현재 Location 장비를 검색할 수 있습니다. DB 마이그레이션은 없습니다.

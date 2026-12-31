@@ -21,7 +21,7 @@ test('walking buttons, Q/E and Page keys change height without editing and survi
   await open(page);
   const before = await page.evaluate(() => JSON.stringify(window.__walkingScene.layout));
   await raise(page).click(); await expect(page.locator('#r3-walk-height-value')).toHaveText('1.90 m');
-  await page.locator('#r3-assetTags').uncheck(); expect(await height(page)).toBeCloseTo(1.9);
+  await page.locator('#r3-deviceLabels').uncheck(); expect(await height(page)).toBeCloseTo(1.9);
   await page.locator('#r3-canvas canvas').focus();
   for (const [key, direction] of [['KeyE', 1], ['KeyQ', -1], ['PageUp', 1], ['PageDown', -1]]) {
     const previous = await height(page); await page.keyboard.down(key);

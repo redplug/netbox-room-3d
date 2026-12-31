@@ -11,7 +11,7 @@ const identifiers = page => page.evaluate(() => {
   return rows;
 });
 
-test('device faces and independent global toggles update without editing the layout', async ({ page }) => {
+test('device faces and the label toggle update without editing the layout', async ({ page }) => {
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   await page.route('**/frontend/main.js*', async route => {
     const response = await route.fetch(), body = await response.text();
@@ -24,46 +24,42 @@ test('device faces and independent global toggles update without editing the lay
   await page.evaluate(() => {
     const scene = window.__identifierScene, rack = scene.racks.find(r => scene.layout.placements.some(p => p.rack_id === r.id));
     const device = rack.devices.find(d => d.u_height >= 2 && d.position != null);
-    device.asset_number = 'ASSET-2026-000123'; device.asset_tag = 'NATIVE-TAG-NOT-SHOWN'; device.serial = 'SERIAL-ABC123456789';
+    device.labels = { asset_tag: 'ASSET-2026-000123', serial: 'SERIAL-ABC123456789', name: 'NOT-SELECTED' };
     window.__identifierTarget = { rackId: rack.id, deviceId: device.id };
     window.__identifierOriginalLayout = JSON.stringify(scene.layout);
   });
-  await expect(page.locator('#r3-assetTags')).toBeChecked();
-  await expect(page.locator('#r3-serialNumbers')).toBeChecked();
-  await page.locator('#r3-assetTags').dispatchEvent('change');
+  await expect(page.locator('#r3-deviceLabels')).toBeChecked();
+  await page.locator('#r3-deviceLabels').dispatchEvent('change');
   expect(await identifiers(page)).toHaveLength(4);
-  for (const kind of ['asset_number', 'serial']) {
+  for (const kind of ['asset_tag', 'serial']) {
     const faces = (await identifiers(page)).filter(row => row.kind === kind);
     expect(faces.map(row => row.rear).sort()).toEqual([false, true]);
     expect(faces.every(row => row.align === 'left')).toBe(true);
   }
-  expect((await identifiers(page)).filter(row => row.text === '자산: ASSET-2026-000123')).toHaveLength(2);
-  expect((await identifiers(page)).filter(row => row.text === '시리얼: SERIAL-ABC123456789')).toHaveLength(2);
+  expect((await identifiers(page)).filter(row => row.text === '자산 태그: ASSET-2026-000123')).toHaveLength(2);
+  expect((await identifiers(page)).filter(row => row.text === '시리얼 번호: SERIAL-ABC123456789')).toHaveLength(2);
   await page.evaluate(() => window.__identifierScene.view('front', window.__identifierTarget));
   await page.screenshot({ path: 'artifacts/identifiers-front.png' });
   await page.evaluate(() => window.__identifierScene.view('rear', window.__identifierTarget));
   await page.screenshot({ path: 'artifacts/identifiers-rear.png' });
-  await page.locator('#r3-assetTags').uncheck();
-  expect((await identifiers(page)).map(row => row.kind)).toEqual(['serial', 'serial']);
-  await page.locator('#r3-serialNumbers').uncheck(); expect(await identifiers(page)).toHaveLength(0);
-  await page.locator('#r3-assetTags').check();
-  expect((await identifiers(page)).map(row => row.kind)).toEqual(['asset_number', 'asset_number']);
-  await page.locator('#r3-serialNumbers').check(); expect(await identifiers(page)).toHaveLength(4);
+  await page.locator('#r3-deviceLabels').uncheck(); expect(await identifiers(page)).toHaveLength(0);
+  await page.locator('#r3-deviceLabels').check(); expect(await identifiers(page)).toHaveLength(4);
   await page.evaluate(() => {
     const target = window.__identifierTarget;
-    window.__identifierScene.racks.find(r => r.id === target.rackId).devices.find(d => d.id === target.deviceId).asset_number = null;
+    window.__identifierScene.racks.find(r => r.id === target.rackId).devices.find(d => d.id === target.deviceId).labels.asset_tag = ' ';
   });
-  await page.locator('#r3-assetTags').dispatchEvent('change');
+  await page.locator('#r3-deviceLabels').dispatchEvent('change');
   expect((await identifiers(page)).map(row => row.kind)).toEqual(['serial', 'serial']);
   await page.evaluate(() => {
     const target = window.__identifierTarget;
-    window.__identifierScene.racks.find(r => r.id === target.rackId).devices.find(d => d.id === target.deviceId).asset_number = 'ASSET-2026-000123';
+    window.__identifierScene.racks.find(r => r.id === target.rackId).devices.find(d => d.id === target.deviceId).labels.asset_tag = '0';
   });
-  await page.locator('#r3-assetTags').dispatchEvent('change'); expect(await identifiers(page)).toHaveLength(4);
+  await page.locator('#r3-deviceLabels').dispatchEvent('change'); expect(await identifiers(page)).toHaveLength(4);
+  expect((await identifiers(page)).filter(row => row.text === '자산 태그: 0')).toHaveLength(2);
   await expect(page.locator('[data-action=save]')).toBeDisabled();
   expect(await page.evaluate(() => JSON.stringify(window.__identifierScene.layout) === window.__identifierOriginalLayout)).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const selector of ['#r3-assetTags', '#r3-serialNumbers', '.r3-version']) {
+  for (const selector of ['#r3-deviceLabels', '.r3-version']) {
     await expect.poll(async () => {
       const box = await page.locator(selector).boundingBox(); return box.y + box.height;
     }).toBeLessThanOrEqual(844);
@@ -72,13 +68,13 @@ test('device faces and independent global toggles update without editing the lay
   expect(errors).toEqual([]);
 });
 
-test('compiled NetBox viewer renders identifier response fixtures with both controls', async ({ page }) => {
+test('compiled NetBox viewer renders identifier response fixtures with the label toggle', async ({ page }) => {
   let rackId;
   await page.addInitScript(() => {
     window.__identifierPaint = [];
     const original = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function(text, ...args) {
-      if (String(text).startsWith('자산: ') || String(text).startsWith('시리얼: ')) window.__identifierPaint.push(String(text));
+      if (String(text).startsWith('자산 태그: ') || String(text).startsWith('시리얼 번호: ')) window.__identifierPaint.push(String(text));
       return original.call(this, text, ...args);
     };
   });
@@ -88,7 +84,7 @@ test('compiled NetBox viewer renders identifier response fixtures with both cont
     const rack = data.racks.find(r => r.devices.some(d => d.u_height >= 2 && d.position != null) && data.layout.placements.some(p => p.rack_id === r.id));
     if (rack) {
       const device = rack.devices.find(d => d.u_height >= 2 && d.position != null);
-      rackId = rack.id; device.asset_number = 'NETBOX-ASSET-123'; device.asset_tag = 'NATIVE-TAG-NOT-SHOWN'; device.serial = 'NETBOX-SERIAL-123456';
+      rackId = rack.id; device.labels = { asset_tag: 'NETBOX-ASSET-123', serial: 'NETBOX-SERIAL-123456', name: 'NOT-SELECTED' };
     }
     await route.fulfill({ response, json: data });
   });
@@ -97,11 +93,10 @@ test('compiled NetBox viewer renders identifier response fixtures with both cont
   await page.getByRole('textbox', { name: 'Password', exact: true }).fill('room3d-local-demo');
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
   await page.locator('#r3-location').selectOption({ label: 'Room3D Demo IDC / 서버실 A' });
-  await expect.poll(() => page.evaluate(() => window.__identifierPaint)).toContain('자산: NETBOX-ASSET-123');
-  await expect.poll(() => page.evaluate(() => window.__identifierPaint)).toContain('시리얼: NETBOX-SERIAL-123456');
-  expect(await page.evaluate(() => window.__identifierPaint)).not.toContain('자산: NATIVE-TAG-NOT-SHOWN');
-  await expect(page.locator('#r3-assetTags')).toBeChecked();
-  await expect(page.locator('#r3-serialNumbers')).toBeChecked();
+  await expect.poll(() => page.evaluate(() => window.__identifierPaint)).toContain('자산 태그: NETBOX-ASSET-123');
+  await expect.poll(() => page.evaluate(() => window.__identifierPaint)).toContain('시리얼 번호: NETBOX-SERIAL-123456');
+  expect((await page.evaluate(() => window.__identifierPaint)).filter(text => text.includes('NOT-SELECTED'))).toEqual([]);
+  await expect(page.locator('#r3-deviceLabels')).toBeChecked();
   await page.locator('#r3-show-placed').check();
   await page.locator(`.r3-rack-select[data-id="${rackId}"]`).click();
   await page.getByRole('button', { name: '전면 보기', exact: true }).click();

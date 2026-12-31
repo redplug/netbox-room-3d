@@ -5,6 +5,8 @@ from dcim.models import Device, DeviceType, Interface, Location, Rack
 from ipam.models import IPAddress
 from extras.models import ImageAttachment
 
+from .labels import device_labels
+
 
 def image_url(image):
     return image.url if image else None
@@ -29,7 +31,7 @@ def rack_data(rack):
     }
 
 
-def inventory(user, location, include_descendants=False):
+def inventory(user, location, include_descendants=False, label_fields=None):
     location_ids = [location.pk]
     if include_descendants:
         location_ids = list(Location.objects.restrict(user, 'view').filter(
@@ -38,6 +40,7 @@ def inventory(user, location, include_descendants=False):
     racks = {rack.pk: rack_data(rack) for rack in rack_qs}
     devices = list(Device.objects.restrict(user, 'view').filter(rack_id__in=racks).select_related('device_type', 'role'))
     type_ids = set(DeviceType.objects.restrict(user, 'view').filter(pk__in=[d.device_type_id for d in devices]).values_list('pk', flat=True))
+    labels = device_labels(user, devices, label_fields)
     interfaces = defaultdict(list)
     for interface in Interface.objects.restrict(user, 'view').filter(device_id__in=[d.pk for d in devices]).order_by('name'):
         interfaces[interface.device_id].append({'id': interface.pk, 'name': interface.name})
@@ -65,11 +68,9 @@ def inventory(user, location, include_descendants=False):
         dt = device.device_type
         # DeviceType visibility controls access to its image/model metadata.
         type_visible = dt.pk in type_ids
-        asset_number = (device.custom_field_data or {}).get('Asset_Number')
         racks[device.rack_id]['devices'].append({
             'id': device.pk, 'name': device.name or str(device), 'url': device.get_absolute_url(),
-            'asset_tag': device.asset_tag or '', 'serial': device.serial or '',
-            'asset_number': '' if asset_number is None else str(asset_number),
+            'labels': labels[device.pk],
             'model': dt.model if type_visible else '제한된 장비 유형',
             'position': float(device.position) if device.position is not None else None,
             'face': device.face, 'u_height': float(dt.u_height), 'full_depth': dt.is_full_depth,

@@ -6,6 +6,8 @@ import { createStudio } from './studio.js';
 import { createOperations } from './operations-ui.js';
 import { createInventoryTools } from './inventory-tools.js';
 import { deviceDetailsHTML } from './inventory-discovery.js';
+import { createLabelSettings } from './label-settings.js';
+import { hasLabels, identifierFields, mergeLabels } from './labels.js';
 import { editMany } from './layout-tools.js';
 import { resolveMotion, repairOverlaps } from './collision.js';
 import packageInfo from '../package.json';
@@ -19,25 +21,30 @@ const api = new API(root);
 let data, layout, baseline, baselineRacks, locationId, locations = [], selected = null, scene, dirty = false, busy = false, undo = [], dragBefore;
 let onlyRackLocations = false, studio, operations, inventoryTools, navigationGeneration = 0;
 let mode = '3d', filter = '', showPlaced = false, loadGeneration = 0;
-const opts = { units: true, usage: true, statuses: true, statusFilter: '', grid: true, walls: true, labels: true, transparent: true, sides: false, deviceColors: false, assetTags: true, serialNumbers: true, snap: true };
+const opts = { units: true, usage: true, statuses: true, statusFilter: '', grid: true, walls: true, labels: true, transparent: true, sides: false, deviceColors: false, deviceLabels: true, snap: true };
 
 root.innerHTML = `
   <div class="r3-app">
     <div class="r3-location-bar"><label>LOCATION <select class="no-ts" id="r3-location" aria-label="Location 선택"></select></label><label class="r3-check"><input type="checkbox" id="r3-only-rack-locations"> 랙이 배치된 Location만</label><span id="r3-room-summary"></span><div class="r3-location-actions"><button class="r3-btn small" data-action="room">서버실 설정</button><button class="r3-btn small" data-action="reload">다시 불러오기</button><span id="r3-save-state" role="status">불러오는 중</span><button data-action="cancel" class="r3-btn small">취소</button><button data-action="save" class="r3-btn small primary">배치 저장</button></div></div>
     <div id="r3-notice" role="status" aria-live="polite" hidden></div>
     <div class="r3-workspace">
-      <aside class="r3-library"><div class="r3-section-title"><h2>랙 라이브러리</h2><span id="r3-rack-count"></span></div><p class="r3-help">기존 랙을 화면으로 끌어다 배치하세요.</p><input id="r3-search" type="search" placeholder="랙 · 서버명 · IP · 자산번호 · 시리얼 검색" aria-label="랙 · 서버명 · IP · 자산번호 · 시리얼 검색"><label>장비 상태<select class="no-ts" id="r3-status-filter"><option value="">전체 상태</option></select></label><div id="r3-search-results"></div><label class="r3-check"><input type="checkbox" id="r3-show-placed"> 배치된 랙 포함</label><div id="r3-rack-list"></div><div class="r3-library-bottom"><span class="r3-eyebrow">ROOM OBJECTS</span><label>오브젝트 종류<select class="no-ts" id="r3-object-type" aria-label="오브젝트 종류">${Object.entries(objectTypes).map(([type, o]) => `<option value="${type}">${o.name}</option>`).join('')}</select></label><button data-action="add-block" class="r3-btn wide">＋ 룸 오브젝트 추가</button><div id="r3-block-list"></div></div></aside>
+      <aside class="r3-library"><div class="r3-section-title"><h2>랙 라이브러리</h2><span id="r3-rack-count"></span></div><p class="r3-help">기존 랙을 화면으로 끌어다 배치하세요.</p><input id="r3-search" type="search"><label>장비 상태<select class="no-ts" id="r3-status-filter"><option value="">전체 상태</option></select></label><div id="r3-search-results"></div><label class="r3-check"><input type="checkbox" id="r3-show-placed"> 배치된 랙 포함</label><div id="r3-rack-list"></div><div class="r3-library-bottom"><span class="r3-eyebrow">ROOM OBJECTS</span><label>오브젝트 종류<select class="no-ts" id="r3-object-type" aria-label="오브젝트 종류">${Object.entries(objectTypes).map(([type, o]) => `<option value="${type}">${o.name}</option>`).join('')}</select></label><button data-action="add-block" class="r3-btn wide">＋ 룸 오브젝트 추가</button><div id="r3-block-list"></div></div></aside>
       <main class="r3-stage"><div class="r3-toolbar"><div class="r3-segment"><button data-action="view" data-view="3d" class="active">3D 보기</button><button data-action="view" data-view="top">평면 배치</button><button data-action="view" data-view="walk">워킹 모드</button></div><div class="r3-tools"><button data-action="fit" title="전체 보기">전체 보기</button><button data-action="undo" title="되돌리기">↶ 되돌리기</button><label><input id="r3-snap" type="checkbox" checked> 격자 맞춤</label></div></div><div id="r3-canvas"></div><div class="r3-stage-footer"><span id="r3-scene-stats"></span><span id="r3-controls-help">드래그 회전 · 우클릭 이동 · 휠 확대</span></div><div id="r3-invalid" role="alert" hidden></div></main>
       <aside id="r3-inspector" class="r3-inspector"></aside>
     </div>
-    <footer class="r3-footer"><span><i></i> ${api.demo ? '샘플 데이터 · 이 브라우저에 저장됩니다' : 'NetBox 인벤토리 · 레이아웃만 저장됩니다'}</span><div><label><input id="r3-units" type="checkbox" checked> U 번호·빈 슬롯</label><label><input id="r3-usage" type="checkbox" checked> 사용 현황</label><label><input id="r3-statuses" type="checkbox" checked> 상태 표시</label><label><input id="r3-grid" type="checkbox" checked> 격자 표시</label><label>한 칸 (mm)<input id="r3-grid-size" type="number" min="100" max="5000" step="1" required aria-label="격자 한 칸 (mm)"></label><label>격자 시작<select class="no-ts" id="r3-grid-origin" aria-label="격자 배치 시작 위치"><option value="top-left">좌상</option><option value="bottom-left">좌하</option><option value="top-right">우상</option><option value="bottom-right">우하</option></select></label><label><input id="r3-walls" type="checkbox" checked> 벽</label><label><input id="r3-labels" type="checkbox" checked> 이름</label><label><input id="r3-transparent" type="checkbox" checked> 투명 프레임</label><label><input id="r3-sides" type="checkbox"> 랙 측면 덮개</label><label><input id="r3-deviceColors" type="checkbox"> 서버 상·하단 할당 색상</label></div></footer>
+    <footer class="r3-footer"><span><i></i> ${api.demo ? '샘플 데이터 · 이 브라우저에 저장됩니다' : 'NetBox 인벤토리 · 레이아웃만 저장됩니다'}</span><div><label><input id="r3-units" type="checkbox" checked> U 번호·빈 슬롯</label><label><input id="r3-usage" type="checkbox" checked> 사용 현황</label><label><input id="r3-statuses" type="checkbox" checked> 상태 표시</label><label><input id="r3-grid" type="checkbox" checked> 격자 표시</label><label>한 칸 (mm)<input id="r3-grid-size" type="number" min="100" max="5000" step="1" required aria-label="격자 한 칸 (mm)"></label><label>격자 시작<select class="no-ts" id="r3-grid-origin" aria-label="격자 배치 시작 위치"><option value="top-left">좌상</option><option value="bottom-left">좌하</option><option value="top-right">우상</option><option value="bottom-right">우하</option></select></label><label><input id="r3-walls" type="checkbox" checked> 벽</label><label><input id="r3-labels" type="checkbox" checked> 이름</label><label><input id="r3-deviceLabels" type="checkbox" checked> 장비 라벨 표시</label><label><input id="r3-transparent" type="checkbox" checked> 투명 프레임</label><label><input id="r3-sides" type="checkbox"> 랙 측면 덮개</label><label><input id="r3-deviceColors" type="checkbox"> 서버 상·하단 할당 색상</label></div></footer>
   </div>
   <dialog id="r3-room-dialog"><form id="r3-room-form"><div class="r3-dialog-title"><h2>서버실 기본 설정</h2><button type="button" class="r3-icon-button" data-action="close-room" aria-label="닫기">×</button></div><p>선택한 Location에 공간을 연결합니다. 모든 치수는 mm입니다.</p><label>서버실 이름<input name="name" required maxlength="100"></label><div class="r3-form-grid"><label>가로 (mm)<input type="number" name="width" min="500" max="100000" required></label><label>세로 (mm)<input type="number" name="depth" min="500" max="100000" required></label><label>높이 (mm)<input type="number" name="height" min="500" max="100000" required></label><label>격자 크기 (mm)<input type="number" name="grid" min="100" max="5000" required></label></div><label class="r3-check"><input name="include_descendants" type="checkbox"> 하위 Location의 랙 포함</label><p class="r3-help">공간을 줄이면 기존 배치가 경계를 벗어날 수 있습니다.</p><div class="r3-dialog-actions"><button type="button" data-action="close-room" class="r3-btn">닫기</button><button type="submit" class="r3-btn primary">설정 적용</button></div></form></dialog>`;
 const $ = selector => root.querySelector(selector);
-for (const [key, text] of [['assetTags', '자산번호 전체 표시'], ['serialNumbers', '시리얼 번호 전체 표시']]) {
-  const label = document.createElement('label'), input = document.createElement('input');
-  input.type = 'checkbox'; input.id = `r3-${key}`; input.checked = opts[key];
-  label.append(input, document.createTextNode(` ${text}`)); $('.r3-footer > div').append(label);
+const labelSettings = createLabelSettings(root, api, { changed: () => render(), notice, isBusy: () => busy, setBusy: value => setBusy(value) });
+let labelRequest = null;
+// Preview fields, undo and restored inventories can all lack a label value; request each case once.
+function syncLabels() {
+  const { keys } = labelSettings, { racks } = data, signature = JSON.stringify(keys);
+  if (hasLabels(racks, keys) || labelRequest?.racks === racks && labelRequest.signature === signature) return;
+  const request = labelRequest = { racks, signature };
+  api.load(locationId, layout.include_descendants, keys).then(next => { mergeLabels(racks, next.racks); if (racks === data.racks) render(); })
+    .catch(error => { if (labelRequest === request) { labelRequest = null; labelSettings.failed(error); } });
 }
 const walkHeightControls = document.createElement('div');
 walkHeightControls.id = 'r3-walk-height-controls'; walkHeightControls.setAttribute('role', 'group');
@@ -153,13 +160,15 @@ function render(keepInspector = false, syncScene = true) {
   $('#r3-room-summary').textContent = `${layout.name} · ${layout.width / 1000} × ${layout.depth / 1000} m · ${layout.height / 1000} m 높이`;
   $('#r3-rack-count').textContent = `${data.racks.length}`;
   const placed = new Set(layout.placements.map(p => p.rack_id));
-  const query = filter.trim().toLowerCase();
+  const query = filter.trim().toLowerCase(), labelFields = labelSettings.fields;
+  const searchText = `${['랙', '서버명', 'IP', ...identifierFields(labelFields).map(f => f.label)].join(' · ')} 검색`;
+  $('#r3-search').placeholder = searchText; $('#r3-search').setAttribute('aria-label', searchText);
   const statuses = new Map(data.racks.flatMap(r => r.devices.map(d => [d.status, d.status_label || d.status])));
   if (opts.statusFilter && !statuses.has(opts.statusFilter)) opts.statusFilter = '';
   $('#r3-status-filter').innerHTML = '<option value="">전체 상태</option>' + [...statuses].map(([s, label]) => `<option value="${esc(s)}" ${opts.statusFilter === s ? 'selected' : ''}>${esc(label)}</option>`).join('');
-  const matches = data.racks.flatMap(r => r.devices.filter(d => deviceMatches(d, query, opts.statusFilter)).map(d => ({ r, d })));
-  $('#r3-search-results').innerHTML = query || opts.statusFilter ? `<p class="r3-help">장비 검색 ${matches.length}개 · 현재 Location</p>` + matches.map(({r,d}) => `<button class="r3-btn wide" data-action="find-device" data-rack-id="${r.id}" data-id="${d.id}">${esc(d.name)} · ${esc(r.name)} · ${esc(d.status_label || d.status)}${placed.has(r.id) ? '' : ' · 미배치'}${searchIdentifiers(d, query).map(({kind, label, value, matched}) => `<small class="r3-result-identifier" data-identifier="${kind}">${matched ? '일치 ' : ''}${label}: ${matched ? `<mark>${esc(value)}</mark>` : esc(value)}</small>`).join('')}<small class="r3-result-ips">${searchIPs(d, query).matched ? '일치 IP' : 'IP'}: ${searchIPs(d, query).ips.map(ip => esc(ip)).join(' · ') || '조회 가능한 IP 없음'}</small></button>`).join('') : '';
-  const filtered = data.racks.filter(r => (showPlaced || query || opts.statusFilter || !placed.has(r.id)) && (!opts.statusFilter || r.devices.some(d => d.status === opts.statusFilter)) && (!query || r.name.toLowerCase().includes(query) || r.devices.some(d => deviceMatches(d, query, opts.statusFilter))));
+  const matches = data.racks.flatMap(r => r.devices.filter(d => deviceMatches(d, query, opts.statusFilter, labelFields)).map(d => ({ r, d })));
+  $('#r3-search-results').innerHTML = query || opts.statusFilter ? `<p class="r3-help">장비 검색 ${matches.length}개 · 현재 Location</p>` + matches.map(({r,d}) => `<button class="r3-btn wide" data-action="find-device" data-rack-id="${r.id}" data-id="${d.id}">${esc(d.name)} · ${esc(r.name)} · ${esc(d.status_label || d.status)}${placed.has(r.id) ? '' : ' · 미배치'}${searchIdentifiers(d, query, labelFields).map(({kind, label, value, matched}) => `<small class="r3-result-identifier" data-identifier="${esc(kind)}">${matched ? '일치 ' : ''}${esc(label)}: ${matched ? `<mark>${esc(value)}</mark>` : esc(value)}</small>`).join('')}<small class="r3-result-ips">${searchIPs(d, query).matched ? '일치 IP' : 'IP'}: ${searchIPs(d, query).ips.map(ip => esc(ip)).join(' · ') || '조회 가능한 IP 없음'}</small></button>`).join('') : '';
+  const filtered = data.racks.filter(r => (showPlaced || query || opts.statusFilter || !placed.has(r.id)) && (!opts.statusFilter || r.devices.some(d => d.status === opts.statusFilter)) && (!query || r.name.toLowerCase().includes(query) || r.devices.some(d => deviceMatches(d, query, opts.statusFilter, labelFields))));
   $('#r3-rack-list').innerHTML = filtered.length ? filtered.map(r => `<div class="r3-rack-card ${selected?.rackId === r.id ? 'selected' : ''}" draggable="${canEdit() && !placed.has(r.id)}" data-rack="${r.id}"><button class="r3-rack-select" data-action="select" data-id="${r.id}"><span class="r3-rack-icon">▥</span><span><strong>${esc(r.name)}</strong><small>${r.u_height}U · ${r.width} × ${r.depth} mm</small></span></button><div class="r3-rack-meta"><span>${r.devices.length} 장비 · ${rackUsage(r).used}/${r.u_height}U · 잔여 ${rackUsage(r).free}U</span><button data-action="${placed.has(r.id) ? 'select' : 'place'}" data-id="${r.id}" ${!placed.has(r.id) && !canEdit() ? 'disabled' : ''}>${placed.has(r.id) ? '배치됨 ↗' : '＋ 배치'}</button></div></div>`).join('') : '<div class="r3-empty">미배치 랙이 없습니다.<br>배치된 랙 포함을 켜서 확인하세요.</div>';
   $('#r3-block-list').innerHTML = layout.blocks.map(b => `<button class="r3-block-item" data-action="select-block" data-id="${esc(b.id)}">▧ ${esc(b.name)}</button>`).join('');
   $('#r3-scene-stats').textContent = `${layout.placements.length} / ${data.racks.length} 랙 배치 · ${data.racks.filter(r => placed.has(r.id)).reduce((n, r) => n + r.devices.length, 0)} 장비`;
@@ -170,10 +179,11 @@ function render(keepInspector = false, syncScene = true) {
   root.querySelectorAll('[data-action=view]').forEach(b => b.classList.toggle('active', b.dataset.view === mode));
   if (!keepInspector) inspector();
   root.querySelectorAll('select').forEach(el => el.classList.add('no-ts'));
-  if (syncScene) scene?.update(layout, data.racks, selected, { ...opts, editable: canEdit() });
+  if (syncScene) scene?.update(layout, data.racks, selected, { ...opts, labelFields, editable: canEdit() });
   studio?.refresh();
   operations?.refresh();
   inventoryTools?.refresh();
+  syncLabels();
 }
 function inspector() {
   const panel = $('#r3-inspector');
@@ -202,7 +212,7 @@ function deviceInspector(d) {
     const url = api.demo ? image : safeURL(image);
     return `<div class="r3-face-preview"><span>${face === 'front' ? '전면' : '후면'}</span>${url ? `<img src="${esc(url)}" alt="${esc(d.name)} ${face === 'front' ? '전면' : '후면'} 이미지">` : `<div style="background:${esc(style.color || d.color)}">설정 색상</div>`}</div>`;
   }).join('');
-  return `${deviceDetailsHTML({...d,location:containingRack?.location || locations.find(l=>l.id===locationId)?.name},containingRack?.name)}<div class="r3-device-detail"><div class="r3-subtitle">${esc(d.name)}</div><p class="r3-help">${d.u_height}U · ${d.face === 'rear' ? '후면 장착' : '전면 장착'} · ${esc(d.status)}</p>${link(d.url, 'NetBox 장비 상세')}<div class="r3-previews">${previews}</div><label>이미지가 없는 면의 색상<input type="color" data-edit="appearance" data-key="color" value="${esc(style.color || d.color)}" ${!canEdit() ? 'disabled' : ''}></label>${numberField('표시 깊이 (mm, 빈 값은 추정)', 'depth', style.depth ?? '', 'appearance', false, 20)}${['front', 'rear'].map(face => `<label>${face === 'front' ? '전면' : '후면'} 이미지<select data-edit="appearance" data-key="${face}_image_id" ${!canEdit() ? 'disabled' : ''}><option value="">Device Type 이미지 사용</option>${d.images.map(i => `<option value="${i.id}" ${style[`${face}_image_id`] === i.id ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select></label>`).join('')}<button data-action="reset-appearance" class="r3-btn small" ${!canEdit() ? 'disabled' : ''}>장비 표시 설정 초기화</button></div>`;
+  return `${deviceDetailsHTML({...d,location:containingRack?.location || locations.find(l=>l.id===locationId)?.name},containingRack?.name,labelSettings.fields)}<div class="r3-device-detail"><div class="r3-subtitle">${esc(d.name)}</div><p class="r3-help">${d.u_height}U · ${d.face === 'rear' ? '후면 장착' : '전면 장착'} · ${esc(d.status)}</p>${link(d.url, 'NetBox 장비 상세')}<div class="r3-previews">${previews}</div><label>이미지가 없는 면의 색상<input type="color" data-edit="appearance" data-key="color" value="${esc(style.color || d.color)}" ${!canEdit() ? 'disabled' : ''}></label>${numberField('표시 깊이 (mm, 빈 값은 추정)', 'depth', style.depth ?? '', 'appearance', false, 20)}${['front', 'rear'].map(face => `<label>${face === 'front' ? '전면' : '후면'} 이미지<select data-edit="appearance" data-key="${face}_image_id" ${!canEdit() ? 'disabled' : ''}><option value="">Device Type 이미지 사용</option>${d.images.map(i => `<option value="${i.id}" ${style[`${face}_image_id`] === i.id ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select></label>`).join('')}<button data-action="reset-appearance" class="r3-btn small" ${!canEdit() ? 'disabled' : ''}>장비 표시 설정 초기화</button></div>`;
 }
 async function navigateInventory(target) {
   if(busy)throw Error('현재 요청이 끝난 뒤 다시 이동하세요.');
@@ -227,8 +237,9 @@ async function load(id) {
   const generation = ++loadGeneration;
   busy = true; $('#r3-location').disabled = true; notice('서버실 정보를 불러오고 있습니다.');
   try {
-    const next = await api.load(id);
+    const [next, labelConfig] = await Promise.all([api.load(id), api.labelSettings()]);
     if (generation !== loadGeneration) return;
+    labelSettings.reset(labelConfig);
     data = next; layout = clone(next.layout); baseline = clone(layout); baselineRacks = data.racks; locationId = id;
     selected = layout.placements[0] ? { rackId: layout.placements[0].rack_id } : null; undo = []; dirty = false;
     $('#r3-location').value = String(id); notice(data.warning);
@@ -434,10 +445,12 @@ async function start() {
     }));
     inventoryTools = createInventoryTools(root,api,()=>({
       layout,racks:data?.racks||[],locationId,selected,scene,busy,demo:api.demo,
-      url:locations.find(l=>l.id===locationId)?.url,notice,navigate:navigateInventory,
+      labelFields:labelSettings.fields,url:locations.find(l=>l.id===locationId)?.url,notice,navigate:navigateInventory,
       focusRack:(id,face)=>{selected={rackId:id};mode='3d';render();scene.view(face==='rear'?'rear':'front',selected);scene.highlight(selected);},
     }));
-    locations = await api.list(); renderLocations();
+    // Search, reports and shared devices need the fields even when no Location can be opened.
+    const [visibleLocations, labelConfig] = await Promise.all([api.list(), api.labelSettings()]);
+    locations = visibleLocations; labelSettings.reset(labelConfig); renderLocations();
     if (!locations.length) { notice('조회할 수 있는 Location이 없습니다. NetBox의 Location과 권한을 확인하세요.', true); await inventoryTools.resolveLink(); return; }
     const requested = Number(root.dataset.initialLocation || new URLSearchParams(window.location.search).get('location'));
     await load(locations.some(l => l.id === requested) ? requested : (locations.find(l => l.configured)?.id || locations[0].id));

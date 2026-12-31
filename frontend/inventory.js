@@ -1,4 +1,5 @@
 import { deviceBottom, U } from './geometry.js';
+import { identifierFields, labelValue } from './labels.js';
 
 export function rackUsage(rack) {
   const occupied = new Set();
@@ -10,14 +11,14 @@ export function rackUsage(rack) {
   return { occupied, used: occupied.size, free: rack.u_height - occupied.size,
     percent: Math.round(occupied.size / rack.u_height * 100), count: rack.devices.length };
 }
-export function deviceMatches(device, query, status = '') {
+export function deviceMatches(device, query, status = '', fields = []) {
   const q = query.trim().toLowerCase();
-  return (!status || device.status === status) && (!q || [device.name, ...(device.ip_addresses || []), ...(device.primary_ips || []), ...searchIdentifiers(device, query).map(row => row.value)].some(v => String(v ?? '').toLowerCase().includes(q)));
+  return (!status || device.status === status) && (!q || [device.name, ...(device.ip_addresses || []), ...(device.primary_ips || []), ...searchIdentifiers(device, query, fields).map(row => row.value)].some(v => String(v ?? '').toLowerCase().includes(q)));
 }
-export function searchIdentifiers(device, query = '') {
+export function searchIdentifiers(device, query = '', fields = []) {
   const q = query.trim().toLowerCase();
-  return [['asset_number', '자산번호'], ['serial', '시리얼']].flatMap(([kind, label]) => {
-    const value = String(device[kind] ?? '').trim();
+  return identifierFields(fields).flatMap(({ key: kind, label }) => {
+    const value = labelValue(device, kind);
     return value ? [{ kind, label, value, matched: !!q && value.toLowerCase().includes(q) }] : [];
   });
 }

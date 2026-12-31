@@ -10,10 +10,9 @@ async function openReview(page) {
       const rack = data.racks.find(r => data.layout.placements.some(p => p.rack_id === r.id) && r.devices.length);
       const device = structuredClone(rack.devices.find(d => d.position != null && d.u_height > 0));
       for (const r of data.racks) r.devices = [];
-      rack.custom_fields = { Asset_Number: 'RACK-ONLY-REVIEW' };
-      rack.asset_number = 'RACK-ONLY-REVIEW';
-      rack.devices = [{...device, name: 'Review device', asset_number: 'LOCATION-' + id + '-ONLY', serial: ''},
-        {...device, id: 990002, position: null, name: 'Missing asset', asset_number: null, serial: '', asset_tag: 'NATIVE-ONLY-REVIEW'}];`);
+      rack.labels = { asset_tag: 'RACK-ONLY-REVIEW' };
+      rack.devices = [{...device, name: 'Review device', labels: {asset_tag: 'LOCATION-' + id + '-ONLY', serial: ''}},
+        {...device, id: 990002, position: null, name: 'Missing asset', labels: {asset_tag: '', serial: ''}, description: 'NOT-SELECTED-REVIEW'}];`);
     body = body.replace('async save(id, layout) {', `async save(id, layout) {
       window.__reviewSave = structuredClone(layout); throw new Error('QA captured save without persistence');`);
     await route.fulfill({ response, body });
@@ -35,7 +34,7 @@ test('review: Location transition excludes prior identifiers and Rack-only fallb
   await expect(result).toHaveCount(0);
   await search.fill('LOCATION-2-ONLY'); await expect(result).toHaveCount(1);
   await page.locator('#r3-location').selectOption('1'); await expect(result).toHaveCount(0);
-  for (const query of ['RACK-ONLY-REVIEW', 'NATIVE-ONLY-REVIEW']) {
+  for (const query of ['RACK-ONLY-REVIEW', 'NOT-SELECTED-REVIEW']) {
     await search.fill(query); await expect(result).toHaveCount(0);
   }
   await search.fill('Missing asset'); await expect(result).toHaveCount(1);
@@ -70,7 +69,7 @@ test('review: compiled identifier textures align left on both faces and walking 
     window.__reviewPaint = [];
     const fill = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function(text, ...args) {
-      if (/^(자산: QA-ALIGN|시리얼: QA-SERIAL)/.test(String(text))) window.__reviewPaint.push({text, align:this.textAlign});
+      if (/^(자산 태그: QA-ALIGN|시리얼 번호: QA-SERIAL)/.test(String(text))) window.__reviewPaint.push({text, align:this.textAlign});
       return fill.call(this, text, ...args);
     };
   });
@@ -78,7 +77,7 @@ test('review: compiled identifier textures align left on both faces and walking 
     const response = await route.fetch(), data = await response.json();
     const rack = data.racks.find(r => data.layout.placements.some(p => p.rack_id === r.id) && r.devices.some(d => d.u_height >= 2 && d.position != null));
     const device = rack.devices.find(d => d.u_height >= 2 && d.position != null);
-    device.asset_number = 'QA-ALIGN'; device.serial = 'QA-SERIAL';
+    device.labels = { asset_tag: 'QA-ALIGN', serial: 'QA-SERIAL' };
     data.can_edit = false;
     await route.fulfill({response, json:data});
   });
@@ -90,7 +89,7 @@ test('review: compiled identifier textures align left on both faces and walking 
   // Both faces share the cached texture; each distinct text is painted once.
   await expect.poll(() => page.evaluate(() => window.__reviewPaint.length)).toBeGreaterThanOrEqual(2);
   const paint = await page.evaluate(() => window.__reviewPaint);
-  for (const text of ['자산: QA-ALIGN', '시리얼: QA-SERIAL']) {
+  for (const text of ['자산 태그: QA-ALIGN', '시리얼 번호: QA-SERIAL']) {
     expect(paint.filter(row => row.text === text).length).toBeGreaterThanOrEqual(1);
     expect(paint.filter(row => row.text === text).every(row => row.align === 'left')).toBe(true);
   }

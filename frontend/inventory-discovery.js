@@ -1,24 +1,25 @@
 import { safeURL } from './geometry.js';
+import { identifierFields, labelValue } from './labels.js';
 
 export const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const identifierValue = value => String(value ?? '').trim();
-export function identifierMatches(device, query) {
+export function identifierMatches(device, query, fields) {
   const q = identifierValue(query).toLowerCase();
-  return !!q && [device.asset_number, device.serial].some(v => identifierValue(v).toLowerCase().includes(q));
+  return !!q && identifierFields(fields).some(({ key }) => labelValue(device, key).toLowerCase().includes(q));
 }
-export function qualityRows(devices) {
-  const counts = {};
-  for (const field of ['asset_number','serial']) {
+export function qualityRows(devices, fields) {
+  const counts = {}, checked = identifierFields(fields);
+  for (const {key:field} of checked) {
     counts[field] = new Map();
     for (const d of devices) {
-      const key = identifierValue(d[field]).toLowerCase();
+      const key = labelValue(d, field).toLowerCase();
       if (key) counts[field].set(key, (counts[field].get(key) || 0) + 1);
     }
   }
   return devices.flatMap(device => {
     const issues = [];
-    for (const [field,label] of [['asset_number','자산번호'],['serial','시리얼']]) {
-      const key = identifierValue(device[field]).toLowerCase();
+    for (const {key:field,label} of checked) {
+      const key = labelValue(device, field).toLowerCase();
       if (!key) issues.push(`${label} 없음`);
       else if (counts[field].get(key) > 1) issues.push(`${label} 중복 (조회 범위)`);
     }
@@ -33,9 +34,9 @@ export function csvCell(value) {
   if (/^[\s\u0000-\u001f]*[=+@-]/.test(text) || /^[\t\r\n]/.test(text)) text = `'${text}`;
   return `"${text.replace(/"/g,'""')}"`;
 }
-export function qualityCSV(rows) {
-  const records = [['Device ID','Device','Asset_Number','Serial','Location','Rack','U','Issues (permission-scoped)'],
-    ...rows.map(({device:d,issues}) => [d.id,d.name,d.asset_number,d.serial,d.location,d.rack,d.position,issues.join('; ')])];
+export function qualityCSV(rows, fields) {
+  const records = [['Device ID','Device',...fields.map(f => f.label),'Location','Rack','U','Issues (permission-scoped)'],
+    ...rows.map(({device:d,issues}) => [d.id,d.name,...fields.map(f => labelValue(d, f.key)),d.location,d.rack,d.position,issues.join('; ')])];
   return '\ufeff' + records.map(row => row.map(csvCell).join(',')).join('\r\n');
 }
 export function targetFromURL(url) {
@@ -70,11 +71,12 @@ export function selectedShareTarget(context, device) {
   if (!location) throw Error('대상 Location을 사용할 수 없습니다.');
   return {location, rack: rack.id};
 }
-export function deviceDetailsHTML(d, rack = '') {
+export function deviceDetailsHTML(d, rack = '', labelFields = []) {
   const esc = escapeHTML;
-  const fields = [['자산번호 (Asset_Number)',d.asset_number],['시리얼',d.serial],
+  const chosen = key => labelFields.some(f => f.key === key);
+  const fields = [...labelFields.map(f => [f.label, labelValue(d, f.key)]),
     ['IP',[...new Set([...(d.primary_ips || []),...(d.ip_addresses || [])])].join(' · ')],
-    ['모델',d.model],['상태',d.status_label || d.status],['Location',d.location],['랙',d.rack || rack],
+    ...(chosen('model') ? [] : [['모델',d.model]]),...(chosen('status') ? [] : [['상태',d.status_label || d.status]]),['Location',d.location],['랙',d.rack || rack],
     ['U',d.position == null ? '' : `U${d.position} · ${d.face === 'rear' ? '후면' : '전면'}`]];
   const url = safeURL(d.url);
   return `<section class="r3-inventory-details" aria-label="장비 상세"><h3>${esc(d.name)}</h3><dl>${fields.map(([label,value]) => {
