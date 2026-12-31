@@ -29,7 +29,7 @@ sudo systemctl start netbox netbox-rq
 
 v0.6.0이 게시된 뒤에는 `sh deploy.sh 0.6.0`이 `migrate`를 포함한 위 과정을 대신합니다.
 
-기존 netbox-docker: [3B 절차](#3b-기존-netbox-docker-커스텀-이미지)대로 새 이미지를 만들고 서비스를 다시 만든 뒤 실행합니다. 3B의 "추가 작업이 없습니다"라는 설명은 v0.3.3 기준이며 v0.6.0에는 적용되지 않습니다.
+기존 netbox-docker: [3B 절차](#3b-기존-netbox-docker-커스텀-이미지)대로 새 이미지를 만들고 서비스를 다시 만든 뒤 실행합니다. 3B의 명령에도 같은 단계가 들어 있습니다.
 
 ```sh
 docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py migrate --no-input
@@ -68,7 +68,7 @@ v0.5.0은 CSV/JSON 배치 가져오기와 변경 비교 기반 작업 지시서�
 
 # v0.4.0 인벤토리 도구 업데이트
 
-v0.4.0은 현재 로컬 패키징 버전이며 GitHub 릴리스 게시와 운영 배포는 수행하지 않았습니다. 산출물은 `dist/v0.4.0/`, 검수 근거는 [검수 기록](VERIFICATION-inventory-tools.md)입니다. 아래 기존 버전의 절차는 역사 기록으로 유지합니다.
+v0.4.0은 현재 로컬 패키징 버전이며 GitHub 릴리스 게시와 운영 배포는 수행하지 않았습니다. 산출물은 `dist/v0.4.0/`, 검수 근거는 [검수 기록](VERIFICATION-inventory-tools.md)입니다. 공통 절차는 아래 [기존 설치 업데이트](#기존-설치-업데이트-공통-절차)를 참고하세요.
 
 1. 기존 DB, media와 설정을 백업하고 쓰기 작업을 중지합니다. DB/볼륨/미디어를 교체하거나 샘플 데이터를 넣지 않습니다.
 2. 전달받은 `netbox_room_3d-0.4.0-py3-none-any.whl`과 `SHA256SUMS`를 같은 디렉터리에서 `sha256sum --ignore-missing -c SHA256SUMS`로 확인합니다.
@@ -82,20 +82,18 @@ v0.4.0은 현재 로컬 패키징 버전이며 GitHub 릴리스 게시와 운영
 
 ---
 
-# 기존 설치 업데이트: v0.1.7~v0.1.9 → v0.3.3
+# 기존 설치 업데이트 공통 절차
 
-v0.3.3 다운로드는 [GitHub 릴리스](https://github.com/redplug/netbox-room-3d/releases/tag/v0.3.3)를 사용합니다. 로컬 빌드 산출물은 `dist/v0.3.3/`에 있으며 검수 범위는 [v0.3.3 검수 기록](VERIFICATION-v0.3.3.md)을 확인하세요.
-
-이 절차는 **이미 Room 3D를 사용하는 NetBox**에 통합 상태바, 다중 배치 편집, 반복 복사, 거리 측정, 저장 이력과 도면 내보내기을 적용합니다. 이전 성능 개선과 표시 기능도 유지합니다.
+이 절차는 **이미 Room 3D를 사용하는 NetBox**를 v0.6.0으로 업데이트합니다. 다운로드 명령은 v0.6.0이 [GitHub Releases](https://github.com/redplug/netbox-room-3d/releases)에 게시된 뒤에 사용할 수 있습니다.
 NetBox 자체 버전, 데이터베이스, 미디어 저장소, PLUGINS와 기존 권한은 유지합니다.
-이번 버전은 DB 모델·마이그레이션 변경이 없으며 기존 JSON 데이터를 그대로 읽습니다. 선택한 격자 시작 모서리는 `grid_origin`으로 저장되며, 기존 데이터에 값이 없으면 좌상으로 처리합니다. 기존 서버실 크기,
+v0.6.0은 라벨 설정 테이블을 만드는 마이그레이션 `0002_labelsettings`를 추가하며, 기존 JSON 데이터를 그대로 읽습니다. 선택한 격자 시작 모서리는 `grid_origin`으로 저장되며, 기존 데이터에 값이 없으면 좌상으로 처리합니다. 기존 서버실 크기,
 랙 중심 좌표·회전·잠금, 장애물, 장비 색상·이미지 지정 및 revision을 그대로 사용합니다.
 워킹 모드에 진입하거나 이동해도 배치를 저장하지 않습니다.
 
 아래 경로·서비스 이름은 예시입니다. 현재 설치의 경로와 서비스 이름으로 대체하세요.
 운영 서버 적용은 별도 작업이며, 이 저장소의 개발용 compose.yaml을 운영에 복사하지 않습니다.
 
-v0.3.3의 앱 하단 상태바에 Room 3D v0.3.3가 표시되는지 확인하세요. 배치 도구에서 새 기능을 사용할 수 있습니다. 저장 이력은 업데이트 이후 저장부터 기록되며 최대 20개, 합계 약 8MB 이내로 보관합니다. 기존 저장 이력을 소급 생성하지 않습니다.
+업데이트 후 앱 하단 상태바에 Room 3D v0.6.0이 표시되는지 확인하세요. 저장 이력은 업데이트 이후 저장부터 기록되며 최대 20개, 합계 약 8MB 이내로 보관합니다. 기존 저장 이력을 소급 생성하지 않습니다.
 
 ## 1. 업데이트 전 준비
 
@@ -104,12 +102,12 @@ Linux/systemd 서버는 아래의 수동 다운로드·설치 명령 대신 저�
 ```sh
 sh deploy.sh
 # 특정 버전 지정
-sh deploy.sh 0.3.3
+sh deploy.sh 0.6.0
 ```
 
 인수 없이 실행하면 GitHub 최신 릴리스 버전과 로컬 `pyproject.toml` 버전을 비교합니다. 다르면 `git pull --ff-only`로 현재 추적 브랜치의 저장소를 갱신한 뒤, 확인한 릴리스 버전을 인수로 넘겨 갱신된 `deploy.sh`를 다시 실행합니다. 같으면 Git 갱신 없이 해당 버전 설치를 진행합니다. 따라서 이후 업데이트에는 `sh deploy.sh` 한 번이면 됩니다. 설치 과정은 다운로드, 체크섬 검증, 설치, 마이그레이션, 정적 파일 갱신과 서비스 재시작을 포함합니다. 기준은 미공개 소스가 아닌 GitHub에 게시된 최신 릴리스입니다. 이 자동 갱신 기능이 없는 구버전 스크립트는 최초 한 번 새 스크립트로 갱신해야 합니다.
 
-버전을 직접 지정한 `sh deploy.sh 0.3.3`은 자동 버전 조회와 저장소 갱신을 생략하고 지정한 버전을 설치합니다. 기본 실행의 자동 갱신에는 Git 저장소와 추적 브랜치가 필요하며, 로컬 추적 파일에 변경이 있거나 fast-forward 갱신이 불가능하면 설치 전에 중단합니다. 로컬 변경을 강제로 덮어쓰거나 삭제하지 않습니다.
+버전을 직접 지정한 `sh deploy.sh 0.6.0`은 자동 버전 조회와 저장소 갱신을 생략하고 지정한 버전을 설치합니다. 기본 실행의 자동 갱신에는 Git 저장소와 추적 브랜치가 필요하며, 로컬 추적 파일에 변경이 있거나 fast-forward 갱신이 불가능하면 설치 전에 중단합니다. 로컬 변경을 강제로 덮어쓰거나 삭제하지 않습니다.
 
 다운로드, wheel 체크섬 검증, 패키지 보관, 서비스 중지, 설치, migrate, collectstatic, check, 서비스 재시작과 상태 확인을 순서대로 실행합니다. 같은 버전 재실행도 지원합니다. 설치 이후 오류가 발생하면 서비스는 중지 상태를 유지하며, 오류를 해결하고 같은 명령을 다시 실행하세요.
 
@@ -123,7 +121,7 @@ NETBOX_ROOT=/srv/netbox NETBOX_SERVICES="netbox netbox-worker" sh deploy.sh
 
 1. 유지보수 시간 동안 사용자 저장과 자동화 쓰기를 중지합니다.
 2. 기존 운영 절차로 **전체 PostgreSQL DB, NetBox 설정, 미디어**를 백업하고 복구 가능한지 확인합니다.
-   로컬 PostgreSQL의 DB 이름이 netbox인 예: `sudo -u postgres pg_dump -Fc netbox > netbox-before-room3d-0.3.3.dump`.
+   로컬 PostgreSQL의 DB 이름이 netbox인 예: `sudo -u postgres pg_dump -Fc netbox > netbox-before-room3d-0.6.0.dump`.
    외부/관리형 DB는 해당 백업 절차를 사용합니다. 비밀번호는 명령행에 넣지 않습니다.
 3. 현재 wheel/컨테이너 이미지와 설정을 롤백용으로 보관합니다. NetBox 버전은 변경하지 않습니다.
 4. 기존 서버실의 랙 배치·장비 표현을 기록하고 아래 방법으로 레이아웃 스냅샷도 보관합니다.
@@ -151,29 +149,29 @@ chmod 600 /secure-backup/room3d-before.json
 
 ## 2. 새 패키지 준비
 
-아래 명령은 GitHub Releases의 v0.3.3 wheel과 SHA256SUMS를 다운로드합니다. 인수 없는 `sh deploy.sh`는 실행 시점의 최신 릴리스를 설치합니다. 버전별 다운로드 디렉터리를 사용합니다. 기존 버전 wheel은 삭제하지 않습니다.
+아래 명령은 GitHub Releases의 v0.6.0 wheel과 SHA256SUMS를 다운로드합니다. 인수 없는 `sh deploy.sh`는 실행 시점의 최신 릴리스를 설치합니다. 버전별 다운로드 디렉터리를 사용합니다. 기존 버전 wheel은 삭제하지 않습니다.
 
 ```sh
 # 운영 Linux 호스트에서 실행합니다. 같은 버전의 재다운로드도 가능합니다.
 (
   set -eu
-  mkdir -p ./room3d-downloads/v0.3.3
-  cd ./room3d-downloads/v0.3.3
-  gh release download v0.3.3 --repo redplug/netbox-room-3d \
-    --pattern 'netbox_room_3d-0.3.3-py3-none-any.whl' --pattern SHA256SUMS \
+  mkdir -p ./room3d-downloads/v0.6.0
+  cd ./room3d-downloads/v0.6.0
+  gh release download v0.6.0 --repo redplug/netbox-room-3d \
+    --pattern 'netbox_room_3d-0.6.0-py3-none-any.whl' --pattern SHA256SUMS \
     --clobber
 
   # wheel이 실제로 있는지 확인하고 검증합니다.
   # 함께 받지 않은 소스 압축파일의 체크섬은 건너뜁니다.
-  test -s netbox_room_3d-0.3.3-py3-none-any.whl
+  test -s netbox_room_3d-0.6.0-py3-none-any.whl
   sha256sum --ignore-missing -c SHA256SUMS
 
   # 검증 성공 시에만 운영용 플러그인 패키지 보관 폴더로 복사합니다.
   sudo install -d -m 0755 /opt/netbox/plugin-wheels
-  sudo install -m 0644 netbox_room_3d-0.3.3-py3-none-any.whl \
-    /opt/netbox/plugin-wheels/netbox_room_3d-0.3.3-py3-none-any.whl
-  cmp netbox_room_3d-0.3.3-py3-none-any.whl \
-    /opt/netbox/plugin-wheels/netbox_room_3d-0.3.3-py3-none-any.whl
+  sudo install -m 0644 netbox_room_3d-0.6.0-py3-none-any.whl \
+    /opt/netbox/plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl
+  cmp netbox_room_3d-0.6.0-py3-none-any.whl \
+    /opt/netbox/plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl
 )
 ```
 
@@ -192,9 +190,10 @@ chmod 600 /secure-backup/room3d-before.json
 ```sh
 sudo systemctl stop netbox netbox-rq
 sudo /opt/netbox/venv/bin/pip install --upgrade --no-deps \
-  /opt/netbox/plugin-wheels/netbox_room_3d-0.3.3-py3-none-any.whl
+  /opt/netbox/plugin-wheels/netbox_room_3d-0.6.0-py3-none-any.whl
 sudo /opt/netbox/venv/bin/pip show netbox-room-3d
 cd /opt/netbox/netbox
+sudo /opt/netbox/venv/bin/python manage.py migrate --no-input
 sudo /opt/netbox/venv/bin/python manage.py showmigrations netbox_room_3d
 sudo /opt/netbox/venv/bin/python manage.py check
 sudo /opt/netbox/venv/bin/python manage.py collectstatic --no-input
@@ -202,9 +201,8 @@ sudo systemctl start netbox netbox-rq
 sudo systemctl status netbox netbox-rq --no-pager
 ```
 
-버전은 `0.3.3`, 마이그레이션은 `[X] 0001_initial`이어야 합니다.
-**이번 업데이트에는 새 마이그레이션이 없으므로 migrate 실행이 필요 없습니다.**
-미적용 마이그레이션이 보이면 기존 설치 상태를 먼저 조사하세요.
+버전은 `0.6.0`, 마이그레이션은 `[X] 0001_initial`과 `[X] 0002_labelsettings`여야 합니다.
+미적용 마이그레이션이 보이면 서비스를 시작하기 전에 `migrate` 출력을 먼저 확인하세요.
 `/opt/netbox/local_requirements.txt`의 기존 Room 3D wheel 경로를 다음 두 줄로 한 번만 교체합니다.
 다른 플러그인 항목은 유지하며, 같은 패키지의 구버전 항목을 중복으로 남기지 않습니다.
 
@@ -217,9 +215,9 @@ netbox-room-3d
 
 ## 3B. 기존 netbox-docker 커스텀 이미지
 
-1. 현재 커스텀 Dockerfile의 Room 3D wheel 파일명/설치 대상을 0.3.3로 바꿉니다.
+1. 현재 커스텀 Dockerfile의 Room 3D wheel 파일명/설치 대상을 `netbox_room_3d-0.6.0-py3-none-any.whl`로 바꿉니다.
    기존 NetBox 베이스 이미지 태그 또는 digest, 다른 플러그인 설치 단계는 그대로 유지합니다.
-2. 기존 빌드 방식으로 새 이미지를 생성합니다. 예: `docker build -f Dockerfile.room3d --build-arg NETBOX_IMAGE=현재_베이스_이미지 -t netbox-with-room3d:0.3.3 .`.
+2. 기존 빌드 방식으로 새 이미지를 생성합니다. 예: `docker build -f Dockerfile.room3d --build-arg NETBOX_IMAGE=현재_베이스_이미지 -t netbox-with-room3d:0.6.0 .`.
 3. 기존 Compose에서 웹·worker·사용 중인 housekeeping의 `image:`만 새 이미지로 맞춥니다.
    **DB/Redis 연결, 볼륨 이름·마운트, 설정 파일, 환경 변수, 네트워크, Compose 프로젝트명은 유지**합니다.
 4. 기존 운영 디렉터리에서 아래를 실행합니다. housekeeping을 사용하면 stop/up 대상에 함께 추가합니다.
@@ -229,12 +227,13 @@ docker compose stop netbox netbox-worker
 docker compose up -d --no-deps netbox netbox-worker
 docker compose logs --tail 100 netbox
 docker compose exec netbox /opt/netbox/venv/bin/python -c "from importlib.metadata import version; print(version('netbox-room-3d'))"
+docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py migrate --no-input
 docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py showmigrations netbox_room_3d
 docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py collectstatic --no-input
 docker compose exec netbox /opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py check
 ```
 
-공식 이미지의 기존 entrypoint가 migrate를 실행하더라도 이 버전의 플러그인에는 추가 작업이 없습니다.
+공식 이미지의 기존 entrypoint가 이미 migrate를 실행했다면 위 `migrate`는 변경 없이 끝납니다.
 별도 정적 파일 서버가 있으면 동일한 갱신 파일을 제공하도록 기존 배포 절차를 따릅니다.
 
 ## 4. 데이터 유지 확인

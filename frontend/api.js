@@ -5,11 +5,15 @@ import { MAX_LABELS } from './labels.js';
 const demoLabelKey = 'room3d-label-settings-v1';
 const pickLabels = (devices, keys) => { for (const d of devices) d.labels = Object.fromEntries(keys.map(key => [key, String(d.labels?.[key] ?? '')])); };
 
+// Browsers report a lost connection as a TypeError with their own English text; aborts pass through.
+export const send = (url, options) => fetch(url, options).catch(error => {
+  throw error instanceof TypeError ? new Error('네트워크에 연결할 수 없습니다. 연결 상태를 확인한 뒤 다시 시도하세요.', { cause: error }) : error;
+});
 export class API {
   constructor(root) { this.demo = root.dataset.demo === 'true'; this.url = root.dataset.api; this.locations = []; }
   async request(url, options = {}) {
     const token = document.querySelector('[name=csrfmiddlewaretoken]')?.value || window.CSRF_TOKEN || '';
-    const response = await fetch(url, { credentials: 'same-origin', ...options,
+    const response = await send(url, { credentials: 'same-origin', ...options,
       headers: { 'Content-Type': 'application/json', 'X-CSRFToken': token, ...options.headers } });
     // NetBox answers permission and CSRF failures with an HTML page, not JSON.
     if (response.status === 403) throw new Error((await response.json().catch(() => null))?.error || '권한이 없거나 로그인이 만료되었습니다. 새로고침한 뒤 다시 확인하세요.');

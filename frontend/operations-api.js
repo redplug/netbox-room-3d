@@ -1,4 +1,5 @@
 import { capacityPreview, candidateRacks, findFreeUnits, demoTypes, demoRacks } from './capacity.js';
+import { send } from './api.js';
 // These endpoints share NetBox session authentication and CSRF protection.
 export async function operation(context, resource, payload, query = '') {
   if (context.demo) {
@@ -28,7 +29,7 @@ export async function operation(context, resource, payload, query = '') {
   if (!context.url) throw new Error('Location 주소가 없습니다.');
   // Match the existing API client; NetBox may make its CSRF cookie HttpOnly.
   const token = document.querySelector('[name=csrfmiddlewaretoken]')?.value || window.CSRF_TOKEN || '';
-  const response = await fetch(`${context.url.replace(/\/$/, '')}/${resource}/${query}`, {
+  const response = await send(`${context.url.replace(/\/$/, '')}/${resource}/${query}`, {
     method: payload ? 'POST' : 'GET', credentials: 'same-origin',
     headers: payload ? { 'Content-Type': 'application/json', 'X-CSRFToken': token } : {},
     body: payload ? JSON.stringify(payload) : undefined,

@@ -133,7 +133,8 @@ test('failed saves explain the problem and keep the preview', async ({ page }) =
   let mode; await page.route('**/qa-label-settings', route => replies[mode] ? route.fulfill(replies[mode]) : route.abort());
   for (mode of [403, 400, 'network']) {
     await act(page, 'save').click();
-    await expect(status(page)).toContainText({ 403: '권한이 없거나', 400: '거부 400', network: '라벨 설정을 저장하지 못했습니다' }[mode]); await expect(status(page)).toHaveClass(/error/);
+    await expect(status(page)).toContainText({ 403: '권한이 없거나', 400: '거부 400', network: '라벨 설정을 저장하지 못했습니다. 네트워크에 연결할 수 없습니다.' }[mode]); await expect(status(page)).toHaveClass(/error/);
+    await expect(status(page)).not.toContainText(/fetch/i);
     expect(await chosen(page)).toEqual(['asset_tag', 'serial', 'role']); await expect.poll(() => drawn(page)).toEqual(['asset_tag', 'serial', 'role']);
     await expect(act(page, 'save')).toBeEnabled();
   }
@@ -243,4 +244,22 @@ for (const blocked of ['no visible Location', 'a Location that fails to load']) 
   await page.locator('#r3-inventory [data-inventory=quality]').click();
   await expect(page.locator('#r3-inventory form')).not.toContainText('장비 0개');
   expect(deviceCalls.length).toBeGreaterThanOrEqual(2); expect(deviceCalls.every(code => code === 200)).toBe(true);
+});
+
+test('compiled viewer explains a lost connection in Korean on every screen', async ({ page }) => {
+  await page.goto('http://127.0.0.1:18080/plugins/room-3d/');
+  await page.getByRole('textbox', { name: 'Username', exact: true }).fill('room3d-demo');
+  await page.getByRole('textbox', { name: 'Password', exact: true }).fill('room3d-local-demo');
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await expect(page.locator('#r3-save-state')).not.toHaveText('불러오는 중');
+  await page.route('**/plugins/room-3d/data/**', route => route.abort('internetdisconnected'));
+  const korean = async locator => { await expect(locator).toContainText('네트워크에 연결할 수 없습니다.'); await expect(locator).not.toContainText(/fetch/i); };
+  await page.locator('[data-action=reload]').click(); await korean(page.locator('#r3-notice'));
+  await open(page); const extra = (await chosen(page)).includes('role') ? 'name' : 'role';
+  await field(page, extra).check(); await korean(status(page));
+  await act(page, 'save').click(); await expect(status(page)).toContainText('저장하지 못했습니다'); await korean(status(page));
+  await act(page, 'close').click();
+  await page.locator('#r3-inventory-open').click(); await korean(page.locator('.r3-inventory-status')); await page.locator('[data-inventory=close]').click();
+  await page.locator('#r3-operations-open').click(); await page.locator('#r3-operations [data-tab="4"]').click();
+  await page.locator('#r3-operations [data-op=cleanup-preview]').click(); await korean(page.locator('.r3-operation-status'));
 });
